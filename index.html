@@ -71,26 +71,6 @@
     </section>
   </main>
 
-  <div id="errors-modal" class="modal" hidden>
-    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="errors-title">
-      <header class="modal-head">
-        <h2 id="errors-title">Erreurs du drill</h2>
-        <button id="errors-close" class="modal-close" type="button" aria-label="Fermer">×</button>
-      </header>
-      <div class="errors-filters">
-        <div id="errors-modes" class="errors-modes"></div>
-        <select id="errors-profile" aria-label="Profil"></select>
-      </div>
-      <div id="errors-body" class="errors-body"></div>
-      <footer class="modal-foot">
-        <button id="errors-export" type="button" title="Télécharger tout l'historique du drill (fichier JSON)">Exporter</button>
-        <button id="errors-import" type="button" title="Fusionner un historique exporté depuis un autre navigateur">Importer</button>
-        <input id="errors-import-file" type="file" accept=".json,application/json" hidden>
-        <button id="errors-reset" type="button">Réinitialiser</button>
-      </footer>
-    </div>
-  </div>
-
   <div id="results-modal" class="modal" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="results-title">
       <header class="modal-head">
@@ -113,6 +93,12 @@
       <nav id="stats-tabs" class="stats-tabs" role="tablist"></nav>
       <div id="stats-filters" class="errors-filters stats-filters"></div>
       <div id="stats-body" class="errors-body stats-body"></div>
+      <footer class="modal-foot stats-foot">
+        <button id="stats-export" type="button" title="Télécharger tout l'historique du drill (fichier JSON)">Exporter</button>
+        <button id="stats-import" type="button" title="Fusionner un historique exporté depuis un autre navigateur">Importer</button>
+        <input id="stats-import-file" type="file" accept=".json,application/json" hidden>
+        <button id="stats-reset" type="button" title="Effacer tout l'historique du drill">Réinitialiser</button>
+      </footer>
     </div>
   </div>
 

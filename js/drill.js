@@ -646,27 +646,23 @@
     $('#results-modal').hidden = true;
   }
 
-  // Catégories de mains (fin de série et fenêtre Stats).
+  // Catégories de mains (fin de série et fenêtre Stats), celles de Range Lab (Mobius GTO) avec
+  // leurs couleurs : broadway = deux cartes T ou plus.
   const RANKS = 'AKQJT98765432';
   const HAND_CLASSES = [
-    { id: 'premium', label: 'Premiums (QQ+, AK)' },
-    { id: 'pairsMid', label: 'Paires JJ–88' },
-    { id: 'pairsLow', label: 'Petites paires 77–22' },
-    { id: 'axs', label: 'Ax suited' },
-    { id: 'axo', label: 'Ax offsuit' },
-    { id: 'bwys', label: 'Broadways suited' },
-    { id: 'bwyo', label: 'Broadways offsuit' },
-    { id: 'sc', label: 'Suited connectées / 1-gap' },
-    { id: 'weaks', label: 'Autres suited' },
-    { id: 'weako', label: 'Autres offsuit' },
+    { id: 'weako', label: 'Offsuit faibles', color: '#64748b' },
+    { id: 'weaks', label: 'Suited faibles', color: '#818cf8' },
+    { id: 'bwyo', label: 'Broadways offsuit', color: '#38bdf8' },
+    { id: 'bwys', label: 'Broadways suited', color: '#fbbf24' },
+    { id: 'pairs', label: 'Paires (JJ–22)', color: '#f97316' },
+    { id: 'ak', label: 'AK', color: '#fb7185' },
+    { id: 'premium', label: 'Premiums (QQ+)', color: '#ef4444' },
   ];
   function handClass(h) {
-    const r1 = RANKS.indexOf(h[0]), r2 = RANKS.indexOf(h[1]);
-    if (h.length === 2) return r1 <= 2 ? 'premium' : r1 <= 6 ? 'pairsMid' : 'pairsLow';
+    if (h.length === 2) return RANKS.indexOf(h[0]) <= 2 ? 'premium' : 'pairs';
+    if (h[0] === 'A' && h[1] === 'K') return 'ak';
     const suited = h[2] === 's';
-    if (h[0] === 'A') return h[1] === 'K' ? 'premium' : suited ? 'axs' : 'axo';
-    if (r2 <= 4) return suited ? 'bwys' : 'bwyo';
-    if (suited && r2 - r1 <= 2) return 'sc';
+    if (RANKS.indexOf(h[1]) <= 4) return suited ? 'bwys' : 'bwyo';
     return suited ? 'weaks' : 'weako';
   }
 
@@ -913,12 +909,9 @@
     });
     stats.className = 'drill-errors';
     menu.appendChild(stats);
-    const errors = button('Erreurs', openErrors);
-    errors.className = 'drill-errors';
-    menu.appendChild(errors);
   }
 
-  /* ---------- Journal des erreurs du drill ---------- */
+  /* ---------- Journal du drill (réponses et archive) ---------- */
 
   // Deux journaux dans localStorage (propres à ce navigateur, d'où l'export / import JSON) :
   //  - v2 (DRILL_EVENTS_KEY) : une ligne par réponse, en tableau compact (champs de EVENT_FIELDS) :
@@ -930,7 +923,7 @@
   //  - v1 (DRILL_ARCHIVE_KEY) : ancien cumul sans date, par clé « type|héros|vilain|profil|main » ->
   //    { n: réponses, w: erreurs, mix: anciennes erreurs sur main mixte, m: { 'donnée>attendue': nombre } }.
   //    Plus écrit par le drill ; reçoit les réponses v2 les plus anciennes quand le journal déborde.
-  // La fenêtre Erreurs additionne les deux.
+  // L'onglet Erreurs de la fenêtre Stats additionne les deux (archive avec la période Tout).
   const DRILL_EVENTS_KEY = 'rpok.drillLog.v2';
   const DRILL_ARCHIVE_KEY = 'rpok.drillLog.v1';
   const EVENT_FIELDS = ['t', 'sid', 'fmt', 'mode', 'kind', 'hero', 'villain', 'profile', 'hand', 'given', 'freqs', 'dt', 'rng'];
@@ -1002,16 +995,6 @@
     saveEvents(events);
   }
 
-  // Cumul façon v1 de tout l'historique (archive + réponses v2).
-  function drillLog() {
-    const log = {};
-    Object.entries(loadArchive()).forEach(([k, e]) => {
-      log[k] = { n: e.n || 0, w: e.w || 0, mix: e.mix || 0, m: Object.assign({}, e.m) };
-    });
-    loadEvents().forEach((ev) => addToCumul(log, decodeEvent(ev)));
-    return log;
-  }
-
   /* Export / import du journal (fichier JSON) : seul moyen de réunir l'historique de plusieurs
      navigateurs (PC, téléphone). L'import fusionne : réponses v2 déjà présentes ignorées, et pour
      l'archive v1, la plus fournie des deux entrées de chaque clé est gardée. */
@@ -1028,7 +1011,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function importDrillLog(text) {
+  function importDrillLog(text, done) {
     let data;
     try { data = JSON.parse(text); } catch (e) { data = null; }
     if (!data || data.app !== 'rpok' || !Array.isArray(data.events)) {
@@ -1060,110 +1043,24 @@
     alert(added + ' réponse' + (added > 1 ? 's' : '') + ' importée' + (added > 1 ? 's' : '') +
       (dup ? ', ' + dup + ' déjà présente' + (dup > 1 ? 's' : '') : '') +
       (archived ? ' ; ' + archived + ' entrée' + (archived > 1 ? 's' : '') + ' de l\'ancien journal' : '') + '.');
-    openErrors();
+    if (done) done();
   }
 
-  // Entrées du journal, filtrées par type de question ('all' ou une clé de DRILL_KINDS) et par
-  // profil. Les réponses 3b de BB enregistrées avant le mode « Def BB » y sont rangées.
-  function drillLogEntries(mode, profile) {
-    return Object.entries(drillLog()).map(([key, e]) => {
-      const [k, hero, villain, prof, hand] = key.split('|');
-      const kind = k === 'threebet' && hero === 'BB' ? 'bbdef' : k;
-      return Object.assign({ key, kind, hero, villain: villain || null, profile: prof, hand }, e);
-    }).filter((e) => profileOf(e.profile) && DRILL_KINDS[e.kind] && (mode === 'all' || e.kind === mode) &&
-      (!profile || e.profile === profile));
+  // Efface les deux journaux (après confirmation) ; renvoie true si c'est fait.
+  function resetDrillLog() {
+    if (!confirm('Effacer tout l\'historique du drill (erreurs et statistiques) ? Pense à l\'exporter avant.')) return false;
+    try {
+      localStorage.removeItem(DRILL_EVENTS_KEY);
+      localStorage.removeItem(DRILL_ARCHIVE_KEY);
+    } catch (e) { /* stockage indisponible */ }
+    return true;
   }
 
   const DRILL_SPOT_NAMES = { threebet: '3bet', bbdef: 'Def BB', vs3bet: 'Def vs 3bet', squeeze: 'Squeeze', iso: 'Iso sur limp' };
   const drillSpotLabel = (e) => (e.kind === 'open' ? e.hero + ' – Open'
     : e.hero + ' vs ' + e.villain.replace('+', ' + ') + ' – ' + DRILL_SPOT_NAMES[e.kind]);
-  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0) + ' %';
   const profileBadge = (id) =>
     '<span class="profile-badge" style="--pc:' + profileOf(id).color + '">' + profileOf(id).label + '</span>';
-
-  // Confusion la plus fréquente d'une main, ex. « Fold au lieu de Raise ».
-  function mainMistake(e) {
-    const top = Object.entries(e.m).sort((a, b) => b[1] - a[1])[0];
-    if (!top) return '';
-    const [given, correct] = top[0].split('>');
-    return answerLabel(given, e) + ' au lieu de ' + answerLabel(correct, e);
-  }
-
-  // Filtres de la fenêtre des erreurs (thème du drill + profil).
-  const errorsView = { mode: 'all', profile: null };
-
-  function renderErrors() {
-    document.querySelectorAll('#errors-modes button').forEach((b) =>
-      b.classList.toggle('active', b.dataset.mode === errorsView.mode));
-    const entries = drillLogEntries(errorsView.mode, errorsView.profile);
-    const total = entries.reduce((t, e) => t + e.n, 0);
-    const wrong = entries.reduce((t, e) => t + e.w, 0);
-    const mix = entries.reduce((t, e) => t + e.mix, 0);
-    const body = $('#errors-body');
-    if (!total) {
-      body.innerHTML = '<p class="muted">Aucune réponse enregistrée pour ce filtre : lance un drill pour remplir le journal.</p>';
-      return;
-    }
-
-    // Cumul par spot (type + héros + ouvreur + profil).
-    const spots = {};
-    entries.forEach((e) => {
-      const k = [e.kind, e.hero, e.villain, e.profile].join('|');
-      const s = spots[k] || (spots[k] = { kind: e.kind, hero: e.hero, villain: e.villain, profile: e.profile, n: 0, w: 0 });
-      s.n += e.n;
-      s.w += e.w;
-    });
-    const spotRows = Object.values(spots).filter((s) => s.w)
-      .sort((a, b) => b.w - a.w || b.w / b.n - a.w / a.n)
-      .map((s) => '<tr><td>' + drillSpotLabel(s) + '</td><td>' + profileBadge(s.profile) + '</td>' +
-        '<td class="num">' + s.w + ' / ' + s.n + '</td><td class="num">' + pct(s.w, s.n) + '</td></tr>').join('');
-
-    // Mains les plus ratées : d'abord les vraies erreurs (hors main mixte), puis le total.
-    const handRows = entries.filter((e) => e.w)
-      .sort((a, b) => (b.w - b.mix) - (a.w - a.mix) || b.w - a.w || b.w / b.n - a.w / a.n)
-      .slice(0, 40)
-      .map((e) => '<tr class="errors-hand" data-key="' + e.key + '">' +
-        '<td class="hand">' + e.hand + '</td><td>' + drillSpotLabel(e) + ' ' + profileBadge(e.profile) + '</td>' +
-        '<td>' + mainMistake(e) + '</td>' +
-        '<td class="num">' + e.w + ' / ' + e.n +
-        (e.mix ? ' <span class="muted" title="Erreurs où la réponse donnée fait aussi partie de la stratégie (main mixte)">(' +
-          e.mix + ' mixte' + (e.mix > 1 ? 's' : '') + ')</span>' : '') + '</td></tr>').join('');
-
-    body.innerHTML =
-      '<p class="errors-summary"><b>' + wrong + '</b> erreurs sur <b>' + total + '</b> réponses (' + pct(wrong, total) + ')' +
-      (mix ? ' <span class="muted">· dont ' + mix + ' sur une main mixte (réponse jouée à une fréquence &gt; 0)</span>' : '') + '</p>' +
-      (spotRows
-        ? '<h3>Spots les plus ratés</h3><table class="errors-table"><thead><tr><th>Spot</th><th>Profil</th>' +
-          '<th class="num">Erreurs</th><th class="num">Taux</th></tr></thead><tbody>' + spotRows + '</tbody></table>' +
-          '<h3>Mains les plus ratées <span class="muted">(clic : voir la range)</span></h3><table class="errors-table">' +
-          '<thead><tr><th>Main</th><th>Spot</th><th>Erreur type</th><th class="num">Erreurs</th></tr></thead><tbody>' +
-          handRows + '</tbody></table>'
-        : '<p class="muted">Aucune erreur pour ce filtre.</p>');
-  }
-
-  function openErrors() {
-    $('#drill-menu').hidden = true;
-    closeDrillSubmenus();
-    const sel = $('#errors-profile');
-    const used = new Set(drillLogEntries('all', null).map((e) => e.profile));
-    if (errorsView.profile && !used.has(errorsView.profile)) errorsView.profile = null;
-    sel.innerHTML = '<option value="">Tous profils</option>' + PROFILES.filter((p) => used.has(p.id))
-      .map((p) => '<option value="' + p.id + '">' + p.label + '</option>').join('');
-    sel.value = errorsView.profile || '';
-    $('#errors-modal').hidden = false;
-    renderErrors();
-  }
-
-  function closeErrors() {
-    $('#errors-modal').hidden = true;
-  }
-
-  // Clic sur une main ratée : affiche la range de son spot (hors drill) avec le détail de la main.
-  function showErrorHand(key) {
-    const [kind, hero, villain, profile, hand] = key.split('|');
-    closeErrors();
-    showSpot(kind, hero, villain, profile, hand);
-  }
 
   // Affiche dans la table la range d'un spot du drill (hand = main à détailler, ou null).
   function showSpot(kind, hero, villain, profile, hand) {
@@ -1177,52 +1074,13 @@
     render();
   }
 
-  function bindErrors() {
-    $('#errors-close').addEventListener('click', closeErrors);
-    $('#errors-modal').addEventListener('click', (e) => { if (e.target.id === 'errors-modal') closeErrors(); });
-    $('#errors-modes').innerHTML = DRILL_MODES.filter((m) => m.id !== 'leaks').map((m) =>
-      '<button type="button" data-mode="' + m.id + '">' + m.label + '</button>').join('');
-    $('#errors-modes').addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-mode]');
-      if (!b) return;
-      errorsView.mode = b.dataset.mode;
-      renderErrors();
-    });
-    $('#errors-profile').addEventListener('change', (e) => {
-      errorsView.profile = e.target.value || null;
-      renderErrors();
-    });
-    $('#errors-body').addEventListener('click', (e) => {
-      const row = e.target.closest('.errors-hand');
-      if (row) showErrorHand(row.dataset.key);
-    });
-    $('#errors-reset').addEventListener('click', () => {
-      if (!confirm('Effacer tout l\'historique du drill (erreurs et statistiques) ? Pense à l\'exporter avant.')) return;
-      try {
-        localStorage.removeItem(DRILL_EVENTS_KEY);
-        localStorage.removeItem(DRILL_ARCHIVE_KEY);
-      } catch (e) { /* stockage indisponible */ }
-      openErrors();
-    });
-    $('#errors-export').addEventListener('click', exportDrillLog);
-    $('#errors-import').addEventListener('click', () => $('#errors-import-file').click());
-    $('#errors-import-file').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      e.target.value = '';
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => importDrillLog(reader.result);
-      reader.readAsText(file);
-    });
-  }
-
   /* ---------- Clavier et boutons du drill ---------- */
 
   function bindKeys() {
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { $('#drill-menu').hidden = true; closeErrors(); closeResults(); }
+      if (e.key === 'Escape') { $('#drill-menu').hidden = true; closeResults(); }
       if (!state.drill) return;
-      if ((e.key === 'Enter' || e.key === ' ') && drillAnswered && $('#errors-modal').hidden) {
+      if ((e.key === 'Enter' || e.key === ' ') && drillAnswered && $('#stats-modal').hidden) {
         e.preventDefault();
         nextDrillQuestion();
       }
@@ -1230,7 +1088,7 @@
       // la première proposée, donc le 3b liné quand la BB a deux variantes), L = 3b liné, P = 3b pola.
       const key = e.key.toLowerCase();
       if (['f', 'c', 'r', 'l', 'p'].includes(key) && !drillAnswered && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey
-        && $('#errors-modal').hidden) {
+        && $('#stats-modal').hidden) {
         const btn = [...document.querySelectorAll('#drill-actions .drill-btn')].find((b) => {
           const a = b.dataset.answer;
           return key === 'f' ? a === 'fold' : key === 'c' ? a === 'call' : key === 'l' ? a === '3blin'
@@ -1282,7 +1140,6 @@
     // Appelé par app.js une fois le format posé (le menu dépend des positions du format).
     init() {
       buildDrillMenu();
-      bindErrors();
       bindResults();
       bindControls();
       bindKeys();
@@ -1292,7 +1149,9 @@
     log: { events: () => loadEvents().map(decodeEvent), archive: loadArchive },
     // Pour stats.js : modes et types de question, libellés, couleurs de score, range d'un spot.
     modes: DRILL_MODES, kinds: DRILL_KINDS, MIX_EPS, answerLabel, spotLabel: drillSpotLabel, profileBadge,
-    scoreColor, RING_C, miniRangeHtml, showSpot, eventOk, HAND_CLASSES, handClass, handEv, MAX_DT, median,
+    scoreColor, RING_C, miniRangeHtml, showSpot, eventOk, eventRef,
+    // Journal : export / import (fichier JSON) et remise à zéro, boutons de la fenêtre Stats.
+    exportLog: exportDrillLog, importLog: importDrillLog, resetLog: resetDrillLog, HAND_CLASSES, handClass, handEv, MAX_DT, median,
     question: () => drillQuestion,
     answered: () => drillAnswered,
     questionVillains: drillQuestionVillains,

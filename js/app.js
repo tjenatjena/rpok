@@ -416,7 +416,9 @@
       const seat = document.createElement('button');
       seat.className = 'seat';
       seat.type = 'button';
+      // .hole : deux cartes face cachée derrière la plaque, pour les joueurs encore dans le coup.
       seat.innerHTML =
+        '<div class="hole" aria-hidden="true"><i></i><i></i></div>' +
         '<div class="plate"><span class="pos">' + pos + '</span><span class="stack"></span>' +
         '<span class="lock" aria-hidden="true">' + LOCK_SVG + '</span></div>' +
         '<div class="tag"></div>';
@@ -509,6 +511,9 @@
         ? (state.drillHero ? 'Déverrouiller la position du héros' : 'Verrouiller le drill sur cette position du héros')
         : isQVillain ? (state.drillVillain ? 'Déverrouiller la position du vilain' : 'Verrouiller le drill sur ce vilain') : '';
       seat.classList.toggle('folded', folded);
+      // Cartes face cachée pour les vilains qui ont encore à parler : ceux après le héros et ceux
+      // qui ont déjà misé (open, call, limp, 3bet) ; rien pour les folds ni pour le héros.
+      seat.classList.toggle('in-hand', !isHero && !folded);
       seat.querySelector('.stack').textContent = fmt(100 - bet - hiddenOpen) + ' BB';
 
       const tag = seat.querySelector('.tag');

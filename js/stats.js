@@ -14,10 +14,9 @@
   const POS_ORDER = ['UTG', 'UTG1', 'UTG2', 'LJ', 'HJ', 'CO', 'BU', 'SB', 'BB'];
   const TABS = [
     { id: 'overview', label: 'Vue d\'ensemble' },
-    { id: 'spots', label: 'Par thème' },
+    { id: 'errors', label: 'Erreurs' },
     { id: 'positions', label: 'Positions' },
-    { id: 'classes', label: 'Mains' },
-    { id: 'grids', label: 'Grilles' },
+    { id: 'grids', label: 'Spots' },
     { id: 'evtime', label: 'EV & temps' },
     { id: 'progress', label: 'Progression' },
   ];
@@ -31,16 +30,20 @@
   // (raise, 3bet et variantes, 4bet, squeeze, iso).
   const FAMILIES = ['fold', 'call', 'raise'];
   const family = (a) => (a === 'fold' || a === 'call' ? a : 'raise');
-  // Ordre des couleurs dans une case (relances à gauche, fold à droite, comme la grille principale).
-  const ANSWER_ORDER = ['raise', '3bet', '3blin', '3bpol', '4bet', 'squeeze', 'iso', 'call', 'fold'];
-  const GRADE_COLORS = { best: '#3fa96b', good: '#e3b31b', ko: '#e0523f' };
-  // Séquentiel une teinte (bleu) pour les volumes, du plus proche du fond au plus clair.
-  const BLUE = ['#0f4a96', '#1b64be', '#338ced', '#84b9f3'];
-  const LINE = '#338ced';
-  const MIN_SPOT = 10; // décisions minimum pour classer un spot ou une catégorie dans « À travailler »
+  // Couleurs de Range Lab (Mobius GTO) : texte, notes, score, sens des écarts (réel passif /
+  // agressif, attendu), familles de réponse dans les grilles.
+  const COL = {
+    text: '#ededed', muted: '#737373', soft: '#a3a3a3',
+    best: '#22a25b', mistake: '#cc3d3d', score: '#34d399',
+    passive: '#3494e6', aggressive: '#e8483c', expected: '#e6c830', neutral: '#737373',
+    raise: '#b81e1e', call: '#1d9851', fold: '#3590c4',
+  };
+  // Score : vert à partir de 90, jaune à partir de 75, rouge en dessous.
+  const scoreColor = (p) => (p >= 90 ? COL.score : p >= 75 ? COL.expected : COL.aggressive);
+  // Séquentiel une teinte (bleu des écarts passifs) pour les volumes, du plus proche du fond au plus clair.
+  const BLUE = ['#1d4b73', '#276aa3', '#3494e6', '#86c0f0'];
 
   // Catégories de mains : définies dans drill.js (aussi utilisées en fin de série).
-  const CLASSES = D.HAND_CLASSES;
   const handClass = D.handClass;
 
   /* ---------- Données ---------- */
@@ -102,8 +105,9 @@
   /* ---------- Filtres (mémorisés dans ce navigateur) ---------- */
 
   const VIEW_KEY = 'rpok.statsView';
-  const view = { tab: 'overview', period: '30', format: 'all', mode: 'all', profile: null, hero: null, spot: null, hand: null };
-  try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}, { spot: null, hand: null }); } catch (e) { /* rien */ }
+  const view = { tab: 'overview', period: '30', format: 'all', mode: 'all', profile: null, hero: null, spot: null, hand: null, sel: null };
+  try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}, { spot: null, hand: null, sel: null }); } catch (e) { /* rien */ }
+  if (!TABS.some((t) => t.id === view.tab)) view.tab = 'overview';
   const saveView = () => {
     try {
       localStorage.setItem(VIEW_KEY, JSON.stringify({ tab: view.tab, period: view.period, format: view.format, mode: view.mode, profile: view.profile, hero: view.hero }));
@@ -129,10 +133,9 @@
     const v = Math.round(x * 1000) / 10;
     return (v > 0 ? '+' : v < 0 ? '−' : '±') + num(Math.abs(v));
   };
-  const scoreLevel = (p) => (p >= 90 ? 'good' : p >= 75 ? 'warn' : 'bad');
   const scoreTag = (score) => {
     const p = Math.round(score * 100);
-    return '<span class="st-score"><i style="background:' + D.scoreColor(p) + '"></i>' + p + ' %</span>';
+    return '<span class="st-score" style="color:' + scoreColor(p) + '">' + p + '</span>';
   };
   const modeLabel = (kind) => (D.modes.find((m) => m.id === kind) || { label: kind }).label;
   const spotName = (e) => D.spotLabel(e);
@@ -143,102 +146,279 @@
   const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const monday = (d) => addDays(startOfDay(d), -((d.getDay() + 6) % 7));
 
-  // Cellule « réel » avec l'attendu en dessous, puis l'écart (en gras s'il dépasse 3 points).
-  function gapCells(s, k) {
-    if (!s.act[k] && s.exp[k] < EPS) return '<td class="num muted">—</td><td></td>';
-    const g = s.rate(k) - s.expRate(k);
-    return '<td class="num">' + pct(s.rate(k)) + '<small>att. ' + pct(s.expRate(k)) + '</small></td>' +
-      '<td class="num st-gap' + (Math.abs(g) >= 0.03 ? ' big' : '') + '">' + pts(g) + '</td>';
-  }
-
   function sampleNote(n) {
     return n < 50 ? '<p class="st-note">Échantillon faible (' + plural(n, 'décision') + ') : les écarts sont encore peu fiables.</p>' : '';
   }
 
-  /* ---------- Vue d'ensemble ---------- */
+  /* ---------- Vue d'ensemble : mise en page et couleurs de Range Lab (Mobius GTO) ---------- */
 
-  function styleChip(label, g, pos, neg) {
-    const txt = Math.abs(g) < 0.02 ? 'Équilibré' : g > 0 ? pos : neg;
-    return '<div class="st-style"><span class="muted">' + label + '</span><b>' + txt + '</b>' +
-      '<small>' + pts(g) + ' pts vs attendu</small></div>';
+  const FAM_LABEL = { fold: 'Fold', call: 'Call', raise: 'Relance' };
+  // Écart (en proportion) sous lequel le réel reste neutre (blanc, jauge grise).
+  const NEUTRAL_GAP = 0.02;
+  // Sens d'un écart : plus de fold, ou moins de call / relance = passif (bleu) ; l'inverse = agressif (rouge).
+  function gapTone(fam, d) {
+    if (Math.abs(d) < NEUTRAL_GAP) return 'neutral';
+    return (fam === 'fold' ? d > 0 : d < 0) ? 'passive' : 'aggressive';
   }
+  const TONE = { neutral: COL.neutral, passive: COL.passive, aggressive: COL.aggressive };
+  const toneText = (t) => (t === 'neutral' ? COL.text : TONE[t]);
+  // Fréquences comme Range Lab : entiers à partir de 10, une décimale en dessous.
+  const rateTxt = (x) => {
+    const v = x * 100;
+    return v < 0.05 ? '0' : v >= 9.95 ? String(Math.round(v)) : num(v);
+  };
+  const gapTxt = (d) => {
+    const v = Math.round(d * 1000) / 10;
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
+  };
+  // Jauge d'écart centrée sur l'attendu (repère jaune) : remplie vers la gauche si le réel est en
+  // dessous, vers la droite au-dessus ; METER_HALF (25 points) remplit une moitié.
+  const METER_HALF = 0.25;
+  function meter(d, color) {
+    const w = Math.min(50, (Math.abs(d) / METER_HALF) * 50);
+    const fill = w >= 0.3 ? '<i class="mb-fill ' + (d < 0 ? 'neg' : 'pos') + '" style="width:' + w.toFixed(2) + '%;background:' + color + '"></i>' : '';
+    return '<span class="mb-meter">' + fill + '<b class="mb-marker"></b></span>';
+  }
+
+  // Icônes (Lucide, licence ISC).
+  const ICON = {
+    best: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>',
+    good: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    ko: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>',
+    scale: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>' +
+      '<path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>',
+    up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg>',
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></svg>',
+  };
+
+  // Jauge du score : arc de 240°, rempli (animé) selon le score.
+  function gauge(p) {
+    const d = 'M30.7 140 A80 80 0 1 1 169.3 140';
+    return '<div class="mb-gauge" style="--c:' + scoreColor(p) + '"><svg viewBox="0 0 200 150" aria-hidden="true">' +
+      '<path class="trk" d="' + d + '"/>' + (p > 0 ? '<path class="val" d="' + d + '" pathLength="100" data-p="' + p + '"/>' : '') +
+      '</svg><div class="mb-gauge-c"><strong>' + p + '</strong><span>Score</span></div></div>';
+  }
+
+  // Fréquences par famille de réponse, réel et attendu, pour chaque main d'une liste de décisions.
+  function handFamilies(list) {
+    const out = {};
+    list.forEach((e) => {
+      const h = out[e.hand] || (out[e.hand] = { n: 0, ko: 0, act: { fold: 0, call: 0, raise: 0 }, exp: { fold: 0, call: 0, raise: 0 } });
+      h.n++;
+      if (e.grade === 'ko') h.ko++;
+      h.act[e.fam]++;
+      FAMILIES.forEach((k) => { h.exp[k] += e.exp[k]; });
+    });
+    Object.values(out).forEach((h) => FAMILIES.forEach((k) => { h.act[k] /= h.n; h.exp[k] /= h.n; }));
+    return out;
+  }
+
+  // Fond d'une case : relance, call puis fold de gauche à droite (couleurs Range Lab).
+  function familyBg(sh) {
+    const stops = [];
+    let acc = 0;
+    ['raise', 'call', 'fold'].forEach((k) => {
+      const f = sh[k] || 0;
+      if (f <= 0.001) return;
+      stops.push(COL[k] + ' ' + (acc * 100).toFixed(1) + '%', COL[k] + ' ' + ((acc + f) * 100).toFixed(1) + '%');
+      acc += f;
+    });
+    return stops.length ? 'linear-gradient(to right, ' + stops.join(', ') + ')' : '';
+  }
+  const famList = (sh) => ['raise', 'call', 'fold'].filter((k) => sh[k] > 0.001)
+    .map((k) => FAM_LABEL[k].toLowerCase() + ' ' + Math.round(sh[k] * 100) + ' %').join(', ');
+
+  // Grille 13×13 façon Range Lab ; cell(h) -> { bg, tip, cls } ou null (case vide).
+  function mbGrid(cell) {
+    let cells = '';
+    for (let r = 0; r < 13; r++) {
+      for (let c = 0; c < 13; c++) {
+        const h = handAt(r, c);
+        const x = cell(h);
+        cells += '<span class="mb-cell' + (x ? '' : ' empty') + (x && x.cls ? ' ' + x.cls : '') + '" data-hand="' + h + '"' +
+          (x && x.tip ? ' data-tip="' + esc(x.tip) + '"' : '') + (x && x.bg ? ' style="background:' + x.bg + '"' : '') + '>' + h + '</span>';
+      }
+    }
+    return '<div class="mb-frame"><div class="mb-grid">' + cells + '</div></div>';
+  }
+  const famLegend = '<div class="mb-legend">' + ['raise', 'call', 'fold'].map((k) =>
+    '<span><i style="background:' + COL[k] + '"></i>' + FAM_LABEL[k] + '</span>').join('') +
+    '<span><i class="none"></i>non posée</span></div>';
 
   function renderOverview(list) {
     const s = agg(list);
-    const sc = Math.round(s.score * 100);
-    const series = new Set(list.map((e) => e.sid)).size;
-    const dts = list.map((e) => e.dt).filter((x) => typeof x === 'number' && x > 0).sort((a, b) => a - b);
-    const med = dts.length ? dts[Math.floor(dts.length / 2)] : null;
+    const p = Math.round(s.score * 100);
+    const vp = (x) => x.call + x.raise;
+    const raiseGap = s.rate('raise') - s.expRate('raise');
+    const vpipGap = (vp(s.act) - vp(s.exp)) / s.n;
+    const [styleTxt, styleCol, styleIcon] = Math.abs(raiseGap) < NEUTRAL_GAP && Math.abs(vpipGap) < NEUTRAL_GAP ? ['Équilibré', COL.best, ICON.scale]
+      : Math.abs(raiseGap) >= Math.abs(vpipGap) ? (raiseGap > 0 ? ['Agressif', COL.aggressive, ICON.up] : ['Passif', COL.passive, ICON.down])
+      : vpipGap > 0 ? ['Trop large', COL.aggressive, ICON.up] : ['Trop serré', COL.passive, ICON.down];
+    const overview = '<section class="mb-panel mb-ov"><span class="mb-label">Vue d\'ensemble</span><div class="mb-ov-body">' + gauge(p) +
+      '<div class="mb-ov-stat"><b>' + s.n + '</b><span>Décisions</span></div>' +
+      '<div class="mb-ov-stat" data-tip="' + esc(styleTxt + '\nrelance ' + gapTxt(raiseGap) + ' pts, VPIP ' + gapTxt(vpipGap) + ' pts vs attendu') + '">' +
+      '<b class="mb-style" style="color:' + styleCol + '">' + styleIcon + '<span style="color:' + COL.text + '">' + styleTxt + '</span></b><span>Style de jeu</span></div>' +
+      '</div></section>';
 
-    const ring = '<div class="res-ring" style="--ring:' + D.scoreColor(sc) + '">' +
-      '<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>' +
-      '<circle class="fill" cx="60" cy="60" r="52" stroke-dasharray="' + D.RING_C + '" stroke-dashoffset="' + D.RING_C + '"/></svg>' +
-      '<div class="val"><b>' + sc + '%</b><small>score</small></div></div>';
-    const tile = (v, label) => '<div class="st-tile"><b>' + v + '</b><span>' + label + '</span></div>';
-    const tiles = '<div class="st-tiles">' + tile(s.n, 'décisions') + tile(series, 'séries') +
-      tile(med != null ? num(med) + ' s' : '—', 'temps médian') + '</div>';
+    const grades = [['best', 'Best', ICON.best, COL.best], ['good', 'Good', ICON.good, COL.best], ['ko', 'Mistake', ICON.ko, COL.mistake]];
+    const gradePanel = '<section class="mb-panel mb-grades"><span class="mb-label">Notes</span>' + grades.map(([g, l, icon, c]) => {
+      const v = s.n ? (s[g] / s.n) * 100 : 0;
+      return '<div class="mb-grade"><div class="mb-grade-head"><span class="mb-grade-label" style="color:' + c + '">' + icon + l + '</span>' +
+        '<span><b>' + num(v) + ' %</b><small>' + s[g] + '</small></span></div><div class="mb-track"><i style="width:' + v.toFixed(2) +
+        '%;background:linear-gradient(90deg, color-mix(in srgb, ' + c + ' 35%, transparent), ' + c + ')"></i></div></div>';
+    }).join('') + '</section>';
 
-    // Barre segmentée Best / Good / Mistake, avec légende chiffrée.
-    const grades = [['best', 'Best', 'action la plus fréquente'], ['good', 'Good', 'jouée, pas la plus fréquente'], ['ko', 'Mistake', 'jouée à 0 %']];
-    const bar = '<div class="st-seg" role="img" aria-label="Répartition des notes">' + grades.filter(([g]) => s[g]).map(([g, l]) =>
-      '<i style="flex:' + s[g] + ';background:' + GRADE_COLORS[g] + '" data-tip="' + esc(pct(s[g] / s.n) + '\n' + l + ' · ' + s[g]) + '"></i>').join('') + '</div>' +
-      '<div class="st-seg-legend">' + grades.map(([g, l, d]) => '<span><i style="background:' + GRADE_COLORS[g] + '"></i><b>' +
-        pct(s.n ? s[g] / s.n : 0) + '</b> ' + l + ' <small>' + s[g] + ' · ' + d + '</small></span>').join('') + '</div>';
+    // Cartes VPIP / PFR / 3bet : réel (coloré selon le sens de l'écart), jauge, attendu (jaune).
+    const keyCard = (label, l, fn) => {
+      if (!l.length) return '<div class="mb-panel mb-key"><div class="mb-key-label"><span>' + label + '</span><small>0</small></div><div class="mb-key-row muted">—</div></div>';
+      const a = l.reduce((t, e) => t + (fn(e.fam === 'fold' ? { fold: 1, call: 0, raise: 0 } : e.fam === 'call' ? { fold: 0, call: 1, raise: 0 } : { fold: 0, call: 0, raise: 1 })), 0) / l.length;
+      const x = l.reduce((t, e) => t + fn(e.exp), 0) / l.length;
+      const tone = gapTone('raise', a - x);
+      return '<div class="mb-panel mb-key"><div class="mb-key-label"><span>' + label + '</span><small>' + l.length + '</small></div>' +
+        '<div class="mb-key-row"><span class="mb-actual" style="color:' + toneText(tone) + '">' + rateTxt(a) + '</span>' + meter(a - x, TONE[tone]) +
+        '<span class="mb-exp">' + rateTxt(x) + '</span></div></div>';
+    };
+    const threebets = list.filter((e) => e.kind === 'threebet' || e.kind === 'bbdef');
+    const keys = '<div class="mb-keys">' + keyCard('VPIP', list, (f) => f.call + f.raise) + keyCard('PFR', list, (f) => f.raise) +
+      keyCard('3bet', threebets, (f) => f.raise) + '</div>';
 
-    const vpip = (x) => x.call + x.raise;
-    const kpi = [
-      ['VPIP (call + relance)', vpip(s.act) / s.n, vpip(s.exp) / s.n],
-      ['Relance', s.rate('raise'), s.expRate('raise')],
-      ['Call', s.rate('call'), s.expRate('call')],
-      ['Fold', s.rate('fold'), s.expRate('fold')],
-    ].map(([l, a, x]) => '<tr><td>' + l + '</td><td class="num">' + pct(a) + '</td><td class="num">' + pct(x) + '</td>' +
-      '<td class="num st-gap' + (Math.abs(a - x) >= 0.03 ? ' big' : '') + '">' + pts(a - x) + '</td></tr>').join('');
-
-    // À travailler : spots et catégories de mains au plus faible score.
-    const worst = (groups, min) => [...groups].map(([k, l]) => ({ k, l, s: agg(l) }))
-      .filter((x) => x.s.n >= min && x.s.ko).sort((a, b) => weakness(a.s, s.score) - weakness(b.s, s.score)).slice(0, 3);
-    const spots = worst(groupBy(list, (e) => e.spotKey), MIN_SPOT);
-    const classes = worst(groupBy(list, (e) => e.cls), MIN_SPOT);
-    const todo = spots.length || classes.length
-      ? '<h3 class="res-h">À travailler</h3><div class="st-todo">' +
-        spots.map((x) => '<button type="button" class="st-link" data-spot="' + esc(x.k) + '">' + spotName(x.l[0]) + ' ' +
-          D.profileBadge(x.l[0].profile) + scoreTag(x.s.score) + '<small>' + plural(x.s.n, 'décision') + '</small></button>').join('') +
-        classes.map((x) => '<button type="button" class="st-link" data-tab="classes">' + CLASSES.find((c) => c.id === x.k).label +
-          scoreTag(x.s.score) + '<small>' + plural(x.s.n, 'décision') + '</small></button>').join('') + '</div>'
-      : '';
-
-    return sampleNote(s.n) +
-      '<div class="st-overview"><div class="st-ring-wrap">' + ring + '</div><div class="st-side">' + tiles +
-      '<div class="st-styles">' +
-      styleChip('Agressivité', s.rate('raise') - s.expRate('raise'), 'Trop agressif', 'Trop passif') +
-      styleChip('Largeur', s.expRate('fold') - s.rate('fold'), 'Trop large', 'Trop serré') + '</div></div></div>' +
-      '<h3 class="res-h">Notes</h3>' + bar +
-      '<h3 class="res-h">Réel vs attendu</h3><table class="errors-table st-table"><thead><tr><th></th><th class="num">Réel</th>' +
-      '<th class="num">Attendu</th><th class="num">Écart</th></tr></thead><tbody>' + kpi + '</tbody></table>' + todo;
-  }
-
-  /* ---------- Par thème (famille de spot) et par profil ---------- */
-
-  function familyTable(rows, firstCol) {
-    return '<div class="st-scroll"><table class="errors-table st-table"><thead><tr><th>' + firstCol + '</th><th class="num">Décisions</th>' +
-      '<th class="num">Fold</th><th class="num">Écart</th><th class="num">Call</th><th class="num">Écart</th>' +
-      '<th class="num">Relance</th><th class="num">Écart</th><th class="num">Score</th></tr></thead><tbody>' +
-      rows.map(({ label, s, cls }) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num">' + s.n + '</td>' +
-        gapCells(s, 'fold') + gapCells(s, 'call') + gapCells(s, 'raise') + '<td class="num">' + scoreTag(s.score) + '</td></tr>').join('') +
-      '</tbody></table></div>';
-  }
-
-  function renderSpots(list) {
+    // Tableau des fréquences : Global puis chaque thème ; un clic sur un réel ouvre son détail.
     const byKind = groupBy(list, (e) => e.kind);
-    const rows = [{ label: 'Global', s: agg(list), cls: 'st-total' }].concat(D.modes.filter((m) => byKind.has(m.id))
-      .map((m) => ({ label: m.label, s: agg(byKind.get(m.id)) })));
-    const byProfile = groupBy(list, (e) => e.profile);
-    const profRows = PROFILES.filter((p) => byProfile.has(p.id)).map((p) => ({ label: D.profileBadge(p.id), s: agg(byProfile.get(p.id)) }));
-    return sampleNote(list.length) +
-      '<p class="st-note">Réel = réponses données ; attendu = fréquences de la range sur les mêmes mains. Un écart positif en relance = trop agressif, en fold = trop serré.</p>' +
-      '<h3 class="res-h">Par thème</h3>' + familyTable(rows, 'Thème') +
-      (profRows.length > 1 ? '<h3 class="res-h">Par profil</h3>' + familyTable(profRows, 'Profil') : '') +
-      '<p class="st-note">Iso : le check de la BB compte comme fold.</p>';
+    const rows = [{ id: 'all', label: 'Global', l: list }].concat(D.modes.filter((m) => byKind.has(m.id))
+      .map((m) => ({ id: m.id, label: m.label, l: byKind.get(m.id) }))).map((r) => Object.assign(r, { s: agg(r.l) }));
+    const hasFam = (r, f) => r.s.act[f] > 0 || r.s.exp[f] > EPS;
+    let sel = view.sel && view.sel.split('|');
+    if (!sel || !rows.some((r) => r.id === sel[0] && hasFam(r, sel[1]))) {
+      // Par défaut : le plus gros écart parmi les thèmes d'au moins 10 décisions (sinon Global fold).
+      let best = null;
+      rows.filter((r) => r.id !== 'all' && r.s.n >= 10).forEach((r) => FAMILIES.forEach((f) => {
+        const g = Math.abs(r.s.rate(f) - r.s.expRate(f));
+        if (hasFam(r, f) && (!best || g > best.g)) best = { id: r.id, f, g };
+      }));
+      sel = best ? [best.id, best.f] : ['all', 'fold'];
+      view.sel = sel.join('|');
+    }
+    const freq = '<section class="mb-card"><div class="mb-card-head"><h3>Fréquences</h3><span class="mb-hint">clic sur un réel : détail par catégorie de mains</span></div>' +
+      '<div class="st-scroll"><table class="mb-freq"><thead><tr><th class="lbl"></th>' +
+      FAMILIES.map((f) => '<th colspan="2" class="grp">' + FAM_LABEL[f] + '</th>').join('') + '<th class="grp sc">Score</th></tr></thead><tbody>' +
+      rows.map((r) => '<tr' + (r.id === 'all' ? ' class="overall"' : '') + '><td class="lbl">' + r.label + '<small>' + r.s.n + '</small></td>' +
+        FAMILIES.map((f) => {
+          if (!hasFam(r, f)) return '<td class="act grp na">—</td><td class="exp na">—</td>';
+          const a = r.s.rate(f), x = r.s.expRate(f);
+          const on = sel[0] === r.id && sel[1] === f;
+          return '<td class="act grp' + (on ? ' sel' : '') + '" data-sel="' + r.id + '|' + f + '" style="color:' + toneText(gapTone(f, a - x)) + '">' + rateTxt(a) + '</td>' +
+            '<td class="exp">' + rateTxt(x) + '</td>';
+        }).join('') +
+        '<td class="sc grp" style="color:' + scoreColor(Math.round(r.s.score * 100)) + '">' + Math.round(r.s.score * 100) + '</td></tr>').join('') +
+      '</tbody></table></div></section>';
+
+    // Détail du réel choisi : total, puis chaque catégorie de mains, puis range réelle vs attendue.
+    const row = rows.find((r) => r.id === sel[0]);
+    const f = sel[1];
+    const lineHtml = (label, n, a, x, color, dot) => '<div class="mb-line">' +
+      '<span class="mb-line-label">' + (dot ? '<i style="background:' + dot + '"></i>' : '') + label + '<small>' + n + '</small></span>' +
+      meter(a - x, color) + '<span class="mb-num">' + rateTxt(a) + '</span><span class="mb-num exp">' + rateTxt(x) + '</span>' +
+      '<span class="mb-num gap">' + gapTxt(a - x) + '</span></div>';
+    const byClass = groupBy(row.l, (e) => e.cls);
+    const classLines = D.HAND_CLASSES.filter((c) => byClass.has(c.id)).map((c) => {
+      const cs = agg(byClass.get(c.id));
+      return lineHtml(c.label, cs.n, cs.rate(f), cs.expRate(f), c.color, c.color);
+    }).join('');
+    const hf = handFamilies(row.l);
+    const cellTip = (h, sh, which) => h + ' · ' + plural(hf[h].n, 'décision') + (hf[h].ko ? ' · ' + plural(hf[h].ko, 'erreur') : '') +
+      '\nréel : ' + famList(hf[h].act) + '\nattendu : ' + famList(hf[h].exp);
+    const grid = (which) => mbGrid((h) => (hf[h] ? { bg: familyBg(hf[h][which]), tip: cellTip(h) } : null));
+    const tone = gapTone(f, row.s.rate(f) - row.s.expRate(f));
+    const detail = '<section class="mb-card"><div class="mb-card-head"><h3>' + (row.id === 'all' ? 'Global' : row.label) + ' – range de ' + FAM_LABEL[f] + '</h3></div>' +
+      '<div class="mb-lines"><div class="mb-line mb-line-head"><span></span><span></span><span class="mb-num">Réel</span><span class="mb-num">Attendu</span><span class="mb-num">Écart</span></div>' +
+      lineHtml(FAM_LABEL[f], row.s.n, row.s.rate(f), row.s.expRate(f), TONE[tone] === COL.neutral ? COL.neutral : TONE[tone], null) +
+      '<div class="mb-classes">' + classLines + '</div></div>' +
+      '<div class="mb-sub"><div class="mb-card-head"><h3>Range réelle vs attendue</h3></div><div class="mb-grids">' +
+      '<div><div class="mb-grid-title">Réelle</div>' + grid('act') + '</div>' +
+      '<div><div class="mb-grid-title">Attendue</div>' + grid('exp') + '</div></div>' + famLegend + '</div></section>';
+
+    return sampleNote(s.n) + '<div class="mb-top">' + overview + gradePanel + '</div>' + keys + freq + detail;
+  }
+
+  /* ---------- Erreurs : mains les plus ratées, avec l'erreur type ---------- */
+
+  // Archive v1 (ancien journal, sans date) : comptée seulement avec la période « Tout » et tous
+  // formats ; les filtres thème, profil et position s'appliquent.
+  function archiveEntries() {
+    if (view.period !== 'all' || view.format !== 'all') return [];
+    return Object.entries(D.log.archive()).map(([key, e]) => {
+      const [k0, hero, villain, profile, hand] = key.split('|');
+      return { kind: k0 === 'threebet' && hero === 'BB' ? 'bbdef' : k0, hero, villain: villain || null, profile, hand,
+        n: e.n || 0, w: e.w || 0, mix: e.mix || 0, m: e.m || {} };
+    }).filter((e) => D.kinds[e.kind] && profileOf(e.profile) && e.n > 0 && (view.mode === 'all' || e.kind === view.mode) &&
+      (!view.profile || e.profile === view.profile) && (!view.hero || e.hero === view.hero));
+  }
+
+  // Confusion la plus fréquente d'une main, ex. « Fold au lieu de Raise ».
+  function mainMistake(x) {
+    const top = Object.entries(x.m).sort((a, b) => b[1] - a[1])[0];
+    if (!top) return '';
+    const [given, correct] = top[0].split('>');
+    return D.answerLabel(given, x) + ' au lieu de ' + D.answerLabel(correct, x);
+  }
+
+  function renderErrors(list) {
+    const byKey = new Map();
+    const get = (e) => {
+      const key = [e.kind, e.hero, e.villain || '', e.profile, e.hand].join('|');
+      if (!byKey.has(key)) {
+        byKey.set(key, { spotKey: [e.kind, e.hero, e.villain || '', e.profile].join('|'), kind: e.kind, hero: e.hero,
+          villain: e.villain || null, profile: e.profile, hand: e.hand, n: 0, w: 0, mix: 0, m: {} });
+      }
+      return byKey.get(key);
+    };
+    const archive = archiveEntries();
+    archive.forEach((a) => {
+      const x = get(a);
+      x.n += a.n;
+      x.w += a.w;
+      x.mix += a.mix;
+      Object.entries(a.m).forEach(([k, c]) => { x.m[k] = (x.m[k] || 0) + c; });
+    });
+    list.forEach((e) => {
+      const x = get(e);
+      x.n++;
+      if (e.grade === 'ko') {
+        x.w++;
+        const k = e.given + '>' + D.eventRef(e);
+        x.m[k] = (x.m[k] || 0) + 1;
+      }
+    });
+    const entries = [...byKey.values()];
+    const total = entries.reduce((t, x) => t + x.n, 0);
+    const wrong = entries.reduce((t, x) => t + x.w, 0);
+    const mix = entries.reduce((t, x) => t + x.mix, 0);
+    const hasArchive = Object.keys(D.log.archive()).length > 0;
+    const archiveNote = archive.length
+      ? '<p class="st-note">Ancien journal inclus (' + plural(archive.reduce((t, a) => t + a.n, 0), 'réponse') + ' sans date).</p>'
+      : hasArchive ? '<p class="st-note">L\'ancien journal (sans date) n\'est compté qu\'avec la période « Tout » et tous formats.</p>' : '';
+    if (!total) return archiveNote + '<p class="muted">Aucune réponse pour ces filtres.</p>';
+
+    const tile = (v, label) => '<div class="st-tile"><b>' + v + '</b><span>' + label + '</span></div>';
+    const missed = entries.filter((x) => x.w);
+    const tiles = '<div class="st-tiles wide">' + tile(wrong, 'erreurs') + tile(total, 'réponses') +
+      tile(Math.round((wrong / total) * 100) + ' %', 'taux d\'erreur') + tile(missed.length, 'mains ratées (spot compris)') + '</div>';
+
+    // Mains les plus ratées : d'abord les vraies erreurs (hors anciennes erreurs sur main mixte).
+    const rows = missed.sort((a, b) => (b.w - b.mix) - (a.w - a.mix) || b.w - a.w || b.w / b.n - a.w / a.n).slice(0, 40)
+      .map((x) => '<tr class="errors-hand" data-spot="' + esc(x.spotKey) + '" data-hand="' + x.hand + '">' +
+        '<td class="hand">' + x.hand + '</td><td>' + spotName(x) + ' ' + D.profileBadge(x.profile) + '</td>' +
+        '<td>' + mainMistake(x) + '</td><td class="num">' + x.w + ' / ' + x.n +
+        (x.mix ? ' <span class="muted" title="Anciennes erreurs où la réponse donnée faisait partie de la stratégie (main mixte)">(' +
+          x.mix + ' mixte' + (x.mix > 1 ? 's' : '') + ')</span>' : '') + '</td>' +
+        '<td class="num">' + Math.round((x.w / x.n) * 100) + ' %</td></tr>').join('');
+
+    return archiveNote + tiles + (mix ? '<p class="st-note">Dont ' + mix + ' anciennes erreurs sur une main mixte (avant la règle du jaune).</p>' : '') +
+      (rows
+        ? '<h3 class="res-h">Mains les plus ratées <span>(clic : grilles du spot)</span></h3><div class="st-scroll"><table class="errors-table st-table">' +
+          '<thead><tr><th>Main</th><th>Spot</th><th>Erreur type</th><th class="num">Erreurs</th><th class="num">Taux</th></tr></thead><tbody>' +
+          rows + '</tbody></table></div>'
+        : '<p class="muted">Aucune erreur pour ces filtres.</p>');
   }
 
   /* ---------- Positions : matrice héros × vilain et spots les plus faibles ---------- */
@@ -255,7 +435,7 @@
       const p = Math.round(s.score * 100);
       const kinds = [...new Set(l.map((e) => modeLabel(e.kind)))].join(', ');
       const tip = p + ' %\n' + hero + (v ? ' vs ' + v : ' – Open') + ' · ' + kinds + '\n' + plural(s.n, 'décision') + ' · ' + plural(s.ko, 'erreur');
-      return '<td class="st-cell ' + scoreLevel(p) + '" style="--c:' + D.scoreColor(p) + '" data-tip="' + esc(tip) + '">' + p +
+      return '<td class="st-cell" style="--c:' + scoreColor(p) + '" data-tip="' + esc(tip) + '">' + p +
         '<small>' + s.n + '</small></td>';
     };
     const matrix = '<div class="st-scroll"><table class="st-matrix"><thead><tr><th>Héros \\ vilain</th>' +
@@ -276,17 +456,7 @@
       rows + '</tbody></table></div>';
   }
 
-  /* ---------- Catégories de mains ---------- */
-
-  function renderClasses(list) {
-    const byClass = groupBy(list, (e) => e.cls);
-    const rows = CLASSES.filter((c) => byClass.has(c.id)).map((c) => ({ label: c.label, s: agg(byClass.get(c.id)) }));
-    return sampleNote(list.length) +
-      '<p class="st-note">Fold / call / relance réellement joués par catégorie de mains, comparés à la range sur les mêmes mains.</p>' +
-      familyTable(rows, 'Catégorie');
-  }
-
-  /* ---------- Grilles : jouée, attendue, erreurs ---------- */
+  /* ---------- Spots : grilles réelle / attendue / erreurs d'un spot ---------- */
 
   function spotRange(kind, hero, villain, profile) {
     const data = window.RANGES[D.kinds[kind].spot] || {};
@@ -298,31 +468,19 @@
     return ((data[hero] || {})[villain] || {})[profile];
   }
 
-  function handStats(list) {
+  // Range actuelle du site regroupée en familles (actions hors réponses du drill = fold, ex.
+  // « call si 3b petit »), pour la grille « Attendue ».
+  function familyStrategy(kind, spot) {
+    const strat = buildStrategy(spot);
+    const groups = D.kinds[kind].groups;
     const out = {};
-    list.forEach((e) => {
-      const h = out[e.hand] || (out[e.hand] = { n: 0, ko: 0, given: {}, freqs: e.freqs });
-      h.n++;
-      if (e.grade === 'ko') h.ko++;
-      h.given[e.given] = (h.given[e.given] || 0) + 1;
-      h.freqs = e.freqs; // la plus récente
+    Object.entries(strat).forEach(([h, s]) => {
+      const f = { fold: 0, call: 0, raise: 0 };
+      Object.entries(groups).forEach(([answer, acts]) => { f[family(answer)] += acts.reduce((t, a) => t + (s[a] || 0), 0); });
+      f.fold = Math.max(0, 1 - f.call - f.raise);
+      out[h] = f;
     });
     return out;
-  }
-
-  const answerList = (counts, e, total) => Object.entries(counts).sort((a, b) => b[1] - a[1])
-    .map(([a, c]) => (total ? c : Math.round(c * 100) + ' %') + ' ' + D.answerLabel(a, e)).join(', ');
-
-  function handTip(h, st, e) {
-    if (!st) return h + '\nnon posée';
-    return h + ' · ' + plural(st.n, 'réponse') + (st.ko ? ' · ' + plural(st.ko, 'erreur') : '') +
-      '\njouée : ' + answerList(st.given, e, true) + '\nattendue : ' + answerList(st.freqs, e, false);
-  }
-
-  function gridHtml(cellFn) {
-    let cells = '';
-    for (let r = 0; r < 13; r++) for (let c = 0; c < 13; c++) cells += cellFn(handAt(r, c));
-    return '<div class="res-grid st-grid">' + cells + '</div>';
   }
 
   function renderGrids(list) {
@@ -331,53 +489,45 @@
     const cur = spots.find((x) => x.k === view.spot) || spots[0];
     view.spot = cur.k;
     const e0 = cur.l[0];
-    const stats = handStats(cur.l);
+    const hf = handFamilies(cur.l);
+    const spot = spotRange(e0.kind, e0.hero, e0.villain, e0.profile);
+    const range = spot ? familyStrategy(e0.kind, spot) : null;
     const sel = '<select id="st-spot" aria-label="Spot">' + spots.map(({ k, l }) =>
       '<option value="' + esc(k) + '"' + (k === cur.k ? ' selected' : '') + '>' + esc(spotName(l[0]) + ' · ' +
         profileOf(l[0].profile).label + ' (' + l.length + ')') + '</option>').join('') + '</select>';
-    const hit = (h) => (h === view.hand ? ' hit' : '');
+    const hit = (h) => (h === view.hand ? 'hit' : '');
+    const tip = (h) => (hf[h]
+      ? h + ' · ' + plural(hf[h].n, 'décision') + (hf[h].ko ? ' · ' + plural(hf[h].ko, 'erreur') : '') +
+        '\nréel : ' + famList(hf[h].act) + '\nattendu : ' + famList(hf[h].exp)
+      : h + '\nnon posée' + (range ? '\nrange : ' + famList(range[h]) : ''));
 
-    const played = gridHtml((h) => {
-      const st = stats[h];
-      if (!st) return '<span class="res-cell st-none" data-hand="' + h + '" data-tip="' + esc(handTip(h, null, e0)) + '">' + h + '</span>';
-      const shares = {};
-      Object.entries(st.given).forEach(([a, c]) => { shares[a] = c / st.n; });
-      return '<span class="res-cell' + hit(h) + '" data-hand="' + h + '" data-tip="' + esc(handTip(h, st, e0)) + '" style="background:' +
-        R.background(shares, null, ANSWER_ORDER) + '">' + h + '</span>';
-    });
-    const answers = ANSWER_ORDER.filter((a) => cur.l.some((e) => e.given === a));
-    const playedLegend = '<div class="res-legend">' + answers.map((a) => '<span><i style="background:' + window.ACTIONS[a].color + '"></i>' +
-      D.answerLabel(a, e0) + '</span>').join('') + '<span><i class="st-none-key"></i>non posée</span></div>';
-
-    const errors = gridHtml((h) => {
-      const st = stats[h];
-      if (!st) return '<span class="res-cell st-none" data-hand="' + h + '" data-tip="' + esc(handTip(h, null, e0)) + '">' + h + '</span>';
-      const rate = st.ko / st.n;
-      return '<span class="res-cell' + hit(h) + '" data-hand="' + h + '" data-tip="' + esc(Math.round(rate * 100) + ' % d\'erreurs\n' + handTip(h, st, e0)) +
-        '" style="background:color-mix(in oklab, #e0523f ' + Math.round(rate * 100) + '%, #3a4656)">' + h + '</span>';
-    });
-    const errLegend = '<div class="res-legend"><span>0 %</span><span class="st-ramp"></span><span>100 % d\'erreurs</span>' +
-      '<span><i class="st-none-key"></i>non posée</span></div>';
-
-    const spot = spotRange(e0.kind, e0.hero, e0.villain, e0.profile);
-    const expected = spot
-      ? D.miniRangeHtml({ spot, kind: e0.kind, hero: e0.hero, profile: e0.profile, hand: view.hand })
+    const played = mbGrid((h) => (hf[h] ? { bg: familyBg(hf[h].act), tip: tip(h), cls: hit(h) } : { tip: tip(h), cls: 'empty ' + hit(h) }));
+    const expected = range
+      ? mbGrid((h) => ({ bg: familyBg(range[h]) || 'rgba(255,255,255,.05)', tip: tip(h), cls: hit(h) }))
       : '<p class="muted">Range introuvable (spot retiré du site).</p>';
+    const errors = mbGrid((h) => {
+      if (!hf[h]) return { tip: tip(h), cls: 'empty ' + hit(h) };
+      const rate = hf[h].ko / hf[h].n;
+      return { bg: 'color-mix(in srgb, ' + COL.aggressive + ' ' + Math.round(rate * 100) + '%, rgba(255,255,255,.08))',
+        tip: Math.round(rate * 100) + ' % d\'erreurs\n' + tip(h), cls: hit(h) };
+    });
+    const errLegend = '<div class="mb-legend"><span>0 %</span><span class="st-ramp"></span><span>100 % d\'erreurs</span>' +
+      '<span><i class="none"></i>non posée</span></div>';
 
-    const st = view.hand && stats[view.hand];
+    const st = view.hand && hf[view.hand];
     const detail = view.hand
-      ? '<p class="st-detail"><b>' + view.hand + '</b> · ' + (st ? plural(st.n, 'réponse') + (st.ko ? ', ' + plural(st.ko, 'erreur') : '') +
-        ' — jouée : ' + answerList(st.given, e0, true) + ' — attendue : ' + answerList(st.freqs, e0, false) : 'non posée sur ce spot') + '</p>'
+      ? '<p class="st-detail"><b>' + view.hand + '</b> · ' + (st ? plural(st.n, 'décision') + (st.ko ? ', ' + plural(st.ko, 'erreur') : '') +
+        ' — réel : ' + famList(st.act) + ' — attendu : ' + famList(st.exp) : 'non posée sur ce spot') + '</p>'
       : '<p class="st-detail muted">Clique une case pour le détail de la main.</p>';
 
     const s = agg(cur.l);
     return '<div class="st-spotbar">' + sel + scoreTag(s.score) + '<small class="muted">' + plural(s.n, 'décision') + ' · ' +
-      Object.keys(stats).length + ' mains posées</small><button type="button" id="st-show-spot" class="st-btn">Voir dans la table</button></div>' +
+      Object.keys(hf).length + ' mains posées</small><button type="button" id="st-show-spot" class="st-btn">Voir dans la table</button></div>' +
       detail +
       '<div class="st-grids">' +
-      '<figure><figcaption>Jouée</figcaption>' + played + playedLegend + '</figure>' +
-      '<figure><figcaption>Attendue</figcaption>' + expected + '</figure>' +
-      '<figure><figcaption>Erreurs</figcaption>' + errors + errLegend + '</figure></div>';
+      '<figure><div class="mb-grid-title">Réelle</div>' + played + famLegend + '</figure>' +
+      '<figure><div class="mb-grid-title">Attendue <span class="muted">(range du site)</span></div>' + expected + famLegend + '</figure>' +
+      '<figure><div class="mb-grid-title">Erreurs</div>' + errors + errLegend + '</figure></div>';
   }
 
   /* ---------- EV & temps ---------- */
@@ -606,7 +756,7 @@
 
   /* ---------- Fenêtre ---------- */
 
-  const RENDER = { overview: renderOverview, spots: renderSpots, positions: renderPositions, classes: renderClasses, grids: renderGrids, evtime: renderEvTime, progress: renderProgress };
+  const RENDER = { overview: renderOverview, errors: renderErrors, positions: renderPositions, grids: renderGrids, evtime: renderEvTime, progress: renderProgress };
 
   function renderFilters() {
     const present = (fn) => new Set(all.map(fn));
@@ -634,20 +784,18 @@
     hideTip();
     const body = $('#stats-body');
     const list = filtered();
-    if (!all.length) {
+    if (!all.length && !(view.tab === 'errors' && Object.keys(D.log.archive()).length)) {
       body.innerHTML = '<p class="muted">Aucune réponse enregistrée depuis la mise en place des statistiques : lance un drill, chaque réponse sera comptée ici.</p>';
       return;
     }
-    if (!list.length && view.tab !== 'progress') {
+    if (!list.length && view.tab !== 'progress' && view.tab !== 'errors') {
       body.innerHTML = '<p class="muted">Aucune réponse pour ces filtres.</p>';
       return;
     }
     body.innerHTML = RENDER[view.tab](list);
-    const fill = body.querySelector('.res-ring .fill');
-    if (fill) {
-      const sc = Math.round(agg(list).score * 100);
-      requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.strokeDashoffset = D.RING_C * (1 - sc / 100); }));
-    }
+    // Remplissage animé de la jauge du score.
+    const arc = body.querySelector('.mb-gauge .val');
+    if (arc) requestAnimationFrame(() => requestAnimationFrame(() => { arc.style.strokeDasharray = arc.dataset.p + ' 100'; }));
   }
 
   function render() {
@@ -736,13 +884,27 @@
     if (!k) return;
     view[k] = e.target.value || (k === 'mode' || k === 'format' ? 'all' : null);
     view.hand = null;
+    view.sel = null;
     saveView();
     render();
   });
   const body = $('#stats-body');
   body.addEventListener('click', (e) => {
     const link = e.target.closest('[data-spot]');
-    if (link) { view.spot = link.dataset.spot; view.hand = link.dataset.hand || null; setTab('grids'); return; }
+    if (link) {
+      if (!filtered().some((x) => x.spotKey === link.dataset.spot)) {
+        const [kind, hero, villain, profile] = link.dataset.spot.split('|');
+        close();
+        D.showSpot(kind, hero, villain, profile, link.dataset.hand || null);
+        return;
+      }
+      view.spot = link.dataset.spot;
+      view.hand = link.dataset.hand || null;
+      setTab('grids');
+      return;
+    }
+    const selCell = e.target.closest('[data-sel]');
+    if (selCell) { view.sel = selCell.dataset.sel; renderTab(); return; }
     const tabLink = e.target.closest('[data-tab]');
     if (tabLink) { setTab(tabLink.dataset.tab); return; }
     if (e.target.closest('#st-show-spot')) { showSpotInTable(); return; }
@@ -766,6 +928,20 @@
   body.addEventListener('pointerleave', hideTip);
   body.addEventListener('scroll', hideTip);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#stats-modal').hidden) close(); });
+
+  // Pied de la fenêtre : export / import du journal (réunir PC et téléphone) et remise à zéro.
+  const reload = () => { load(); render(); };
+  $('#stats-export').addEventListener('click', D.exportLog);
+  $('#stats-import').addEventListener('click', () => $('#stats-import-file').click());
+  $('#stats-import-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => D.importLog(reader.result, reload);
+    reader.readAsText(file);
+  });
+  $('#stats-reset').addEventListener('click', () => { if (D.resetLog()) reload(); });
 
   R.stats = { open };
 })();
