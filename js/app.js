@@ -17,6 +17,12 @@
     '9max': [[50, 82], [20, 74], [6, 50], [12, 24], [35, 10], [65, 10], [88, 24], [94, 50], [80, 74]],
   };
   const CENTER = [50, 48];
+  // Bouton dealer pour chaque emplacement de siège (même ordre que SLOTS_BY_FORMAT) : à côté de la
+  // plaque, hors de la ligne siège → centre où se posent les mises, et à droite des cartes du héros.
+  const DEALER_BY_FORMAT = {
+    '6max': [[61, 74], [19, 72], [20, 27], [39, 22], [80, 27], [81, 72]],
+    '9max': [[61, 75], [30, 76], [15, 58], [17, 33], [28, 20], [72, 20], [83, 33], [86, 58], [70, 76]],
+  };
 
   // Profils de joueurs à la table (voir CLAUDE.md), dans l'ordre du menu.
   const PROFILES = [
@@ -436,6 +442,7 @@
 
       const bet = document.createElement('div');
       bet.className = 'bet';
+      bet.dataset.pos = pos;
       bet.innerHTML = '<span class="chip"></span><span class="amt"></span>';
       tableEl.appendChild(bet);
       betEls[pos] = bet;
@@ -449,18 +456,10 @@
     return SLOTS_BY_FORMAT[state.format][(posIdx(pos) - posIdx(state.hero) + n) % n];
   };
 
-  // Assombrit une couleur hex (pct de 0 à 1) pour le dégradé du tapis.
-  const shade = (hex, pct) => {
-    const n = parseInt(hex.slice(1), 16);
-    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v * pct));
-    return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
-  };
-
-  // Couleur du tapis = couleur du profil de vilain courant (voir PROFILES).
+  // Couleur du néon de la table (filet, lueur du rail, dos des cartes, joueurs dans le coup) :
+  // celle du profil de la table.
   function renderFelt() {
-    const color = profileOf(currentSpot().profile).color;
-    tableEl.style.setProperty('--felt', color);
-    tableEl.style.setProperty('--felt-dark', shade(color, 0.55));
+    tableEl.style.setProperty('--neon', profileOf(currentSpot().profile).color);
   }
 
   function renderTable() {
@@ -493,10 +492,15 @@
       const folded = !act && i < heroIdx;
 
       let bet = act ? amt : 0;
-      if (hiddenHero) bet = 0;
-      else if (!act && pos === 'SB') bet = 0.5;
+      let chipAct = act;
+      if (hiddenHero) {
+        // Drill : l'action du héros est la question, mais ses jetons déjà engagés (blinde, open en
+        // défense vs 3bet) restent devant lui et comptent dans le pot.
+        bet = hiddenOpen || (pos === 'SB' ? 0.5 : pos === 'BB' ? 1 : 0);
+        chipAct = hiddenOpen ? heroAct[0] : null;
+      } else if (!act && pos === 'SB') bet = 0.5;
       else if (!act && pos === 'BB') bet = 1;
-      pot += bet + hiddenOpen;
+      pot += bet;
 
       seat.style.left = x + '%';
       seat.style.top = y + '%';
@@ -514,7 +518,7 @@
       // Cartes face cachée pour les vilains qui ont encore à parler : ceux après le héros et ceux
       // qui ont déjà misé (open, call, limp, 3bet) ; rien pour les folds ni pour le héros.
       seat.classList.toggle('in-hand', !isHero && !folded);
-      seat.querySelector('.stack').textContent = fmt(100 - bet - hiddenOpen) + ' BB';
+      seat.querySelector('.stack').textContent = fmt(100 - bet);
 
       const tag = seat.querySelector('.tag');
       tag.className = 'tag';
@@ -536,21 +540,33 @@
       } else tag.textContent = '';
 
       const b = betEls[pos];
-      b.style.left = lerp(x, CENTER[0], 0.42) + '%';
-      b.style.top = lerp(y, CENTER[1], 0.42) + '%';
+      // Mise du héros pendant le drill plus près du centre : ses cartes sont devant son siège.
+      const t = hiddenHero ? HERO_BET_T : 0.42;
+      b.style.left = lerp(x, CENTER[0], t) + '%';
+      b.style.top = lerp(y, CENTER[1], t) + '%';
       b.classList.toggle('show', bet > 0);
-      b.querySelector('.chip').style.background = act ? window.ACTIONS[act].color : '';
+      b.querySelector('.chip').style.background = chipAct ? window.ACTIONS[chipAct].color : '';
       b.querySelector('.amt').textContent = fmt(bet);
     });
 
-    const [bx, by] = seatXY('BU');
+    // Drill : cartes du héros face visible devant son siège (toujours en bas de la table).
+    const [hx, hy] = seatXY(state.hero);
+    const heroCards = $('#hero-cards');
+    heroCards.style.left = hx + '%';
+    heroCards.style.top = hy + '%';
+
+    const n = POSITIONS.length;
+    const [bx, by] = DEALER_BY_FORMAT[state.format][(posIdx('BU') - posIdx(state.hero) + n) % n];
     const btn = $('#dealer');
-    btn.style.left = lerp(bx, CENTER[0], 0.3) + (bx < 50 ? 4 : bx > 50 ? -4 : 7) + '%';
-    btn.style.top = lerp(by, CENTER[1], 0.3) + (by > 50 ? -3 : 3) + '%';
+    btn.style.left = bx + '%';
+    btn.style.top = by + '%';
 
     $('#pot').innerHTML = 'Pot <strong>' + fmt(pot) + ' BB</strong>';
     tableLevel = level;
   }
+
+  // Position des jetons du héros pendant le drill (fraction du trajet siège → centre).
+  const HERO_BET_T = 0.62;
 
   // Mise la plus haute face au héros (montant d'un call, animation du drill).
   let tableLevel = 1;
@@ -807,11 +823,12 @@
     const btn = $('#drill-toggle');
     if (getComputedStyle(btn).position !== 'absolute') return;
     const navRect = $('#positions').getBoundingClientRect();
-    const gridRect = gridEl.getBoundingClientRect();
-    btn.style.left = (gridRect.left - navRect.left) + 'px';
+    const panelRect = $('.panel').getBoundingClientRect();
+    // Grille masquée pendant le drill : le bouton s'aligne alors sur le panneau.
+    const left = gridEl.offsetWidth ? gridEl.getBoundingClientRect().left : panelRect.left;
+    btn.style.left = (left - navRect.left) + 'px';
     $('#drill-menu').style.left = btn.style.left;
     const sw = $('#format-switch');
-    const panelRect = $('.panel').getBoundingClientRect();
     sw.style.left = (panelRect.right - navRect.left - sw.offsetWidth) + 'px';
   }
 
@@ -1011,6 +1028,7 @@
     buildStrategy, heroOpenStrategy, background, render, renderTable, renderGrid, renderProfiles, hideMenu, setFormat,
     get POSITIONS() { return POSITIONS; },
     get tableLevel() { return tableLevel; },
+    HERO_BET_T,
     drill: null,
   };
 

@@ -446,7 +446,7 @@
   function renderDrillButtons() {
     $('#drill-next').hidden = true;
     document.body.classList.remove('drill-answered', 'show-range');
-    $('#drill-range').textContent = 'Voir la range';
+    renderRangeToggle();
     $('#drill-feedback').textContent = '';
     $('#drill-feedback').className = 'drill-feedback';
     $('#drill-meta').textContent = '';
@@ -492,7 +492,8 @@
     if (drillQuestion.rng != null) rngEl.innerHTML = '<small>RNG</small><b>' + drillQuestion.rng + '</b>';
     drillCards(drillQuestion.hand).forEach((c, i) => {
       const el = $('#drill-card-' + (i + 1));
-      el.textContent = c.r + c.suit.s;
+      // Valeur en grand, couleur en petit dessous (le fond de la carte donne la couleur, voir CSS).
+      el.innerHTML = '<b>' + c.r + '</b><i>' + c.suit.s + '</i>';
       ['red', 'blue', 'green'].forEach((k) => el.classList.toggle(k, c.suit.color === k));
     });
   }
@@ -531,6 +532,9 @@
       (cost ? ' · fold à tort : −' + bb(cost) : '');
     drillAnswered = true;
     document.body.classList.add('drill-answered');
+    // Range ouverte à la question précédente : elle se rouvre d'elle-même après la réponse.
+    document.body.classList.toggle('show-range', rangeOpen);
+    renderRangeToggle();
 
     // Réponses jouées par la stratégie, de la plus fréquente à la moins fréquente.
     const played = q.answers.filter((a) => (q.freqs[a] || 0) > MIX_EPS)
@@ -572,6 +576,7 @@
   function clearDrillFx() {
     tableEl.querySelectorAll('.fx-bet, .fx-card').forEach((el) => el.remove());
     $('.panel').classList.remove('drill-ok', 'drill-mix', 'drill-ko');
+    $('#hero-cards').classList.remove('mucked');
   }
 
   // Montant misé par la réponse : call = mise à suivre ; relance = taille de la variante que la
@@ -591,6 +596,7 @@
     const place = (el, px, py) => { el.style.left = px + '%'; el.style.top = py + '%'; };
     if (a === 'fold') {
       if (answerLabel(a, q) !== 'Fold') return; // check de la BB : pas de carte jetée
+      $('#hero-cards').classList.add('mucked'); // les cartes du héros partent au centre
       [-1, 1].forEach((side) => {
         const card = document.createElement('div');
         card.className = 'fx-card';
@@ -614,7 +620,11 @@
     tableEl.appendChild(bet);
     bet.getBoundingClientRect();
     bet.classList.add('show');
-    place(bet, lerp(x, CENTER[0], 0.42), lerp(y, CENTER[1], 0.42));
+    // Les jetons déjà engagés (blinde, open caché) sont remplacés par la mise de la réponse, posée
+    // au même endroit (plus près du centre que les vilains : les cartes du héros sont devant).
+    const own = tableEl.querySelector('.bet[data-pos="' + q.hero + '"]');
+    if (own) own.classList.remove('show');
+    place(bet, lerp(x, CENTER[0], R.HERO_BET_T), lerp(y, CENTER[1], R.HERO_BET_T));
   }
 
   function nextDrillQuestion() {
@@ -1108,11 +1118,23 @@
     $('#drill-next').addEventListener('click', nextDrillQuestion);
     // Petit écran : la grille est masquée pendant le drill ; ce bouton (visible après la réponse)
     // l'affiche à la place de la zone du drill, ou la masque. Chaque question repart sans la grille.
+    // Déroulant de la range (après la réponse) : la grille s'affiche par-dessus la table (sur
+    // petit écran, à la place de la zone du drill) ; l'état reste d'une question à l'autre.
     $('#drill-range').addEventListener('click', () => {
-      const shown = document.body.classList.toggle('show-range');
-      $('#drill-range').textContent = shown ? 'Masquer la range' : 'Voir la range';
+      rangeOpen = !rangeOpen;
+      document.body.classList.toggle('show-range', rangeOpen);
+      renderRangeToggle();
     });
     document.addEventListener('click', () => { $('#drill-menu').hidden = true; });
+  }
+
+  // Déroulant « Range » du drill : ouvert ou fermé (mémorisé pendant la session).
+  let rangeOpen = false;
+  function renderRangeToggle() {
+    const b = $('#drill-range');
+    const open = document.body.classList.contains('show-range');
+    b.textContent = open ? 'Range ▴' : 'Range ▾';
+    b.setAttribute('aria-expanded', String(open));
   }
 
   // Debug (console) : rpokSkip(99) joue n mains au hasard dans le drill en cours (sans les

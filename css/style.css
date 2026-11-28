@@ -6,9 +6,8 @@
   --text: #e8ecf1;
   --muted: #8a96a6;
   --accent: #e0523f;
-  --felt: #1d6b47;
-  --felt-dark: #0f4a30;
-  --rail: #3a2a1f;
+  /* Néon de la table : couleur du profil, redéfinie sur .table par renderFelt (js/app.js). */
+  --neon: #d92b2b;
   /* Hauteur de la table : la bande table + profils ne dépasse jamais cette hauteur. */
   --table-h: clamp(140px, 26vh, 230px);
 }
@@ -540,25 +539,35 @@ main {
   font-size: clamp(9px, 1.5vh, 12px);
 }
 
+/* Table sombre à néons (style Mobius) : rail noir mat, tapis presque noir teinté de la couleur du
+   profil (--neon, posée par renderFelt), filet lumineux intérieur et lueur du rail de la même
+   couleur ; on voit d'un coup d'œil le profil de la table. */
 .rail {
   position: absolute; inset: 16% 12%;
   border-radius: 999px;
-  background: linear-gradient(180deg, #4a3526, var(--rail));
-  padding: 2.2%;
-  box-shadow: 0 18px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+  background: linear-gradient(180deg, #17181b, #0b0c0e);
+  padding: 2.4%;
+  box-shadow: 0 1.6em 3.2em rgba(0,0,0,.65), 0 0 2.2em color-mix(in srgb, var(--neon) 16%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.05);
+  transition: box-shadow .4s;
 }
 .felt {
+  position: relative; overflow: hidden;
   width: 100%; height: 100%;
   border-radius: 999px;
-  background: radial-gradient(ellipse at center, var(--felt) 0%, var(--felt-dark) 100%);
-  box-shadow: inset 0 0 30px rgba(0,0,0,.45);
-  border: 2px solid rgba(255,255,255,.06);
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--neon) 14%, #0d0f12) 0%, #0a0b0e 60%, #060709 100%);
+  box-shadow: inset 0 0 3em rgba(0,0,0,.65);
+}
+.felt::after {
+  content: ''; position: absolute; inset: 4.5%; border-radius: 999px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--neon) 55%, transparent);
+  box-shadow: 0 0 1em color-mix(in srgb, var(--neon) 35%, transparent), inset 0 0 1em color-mix(in srgb, var(--neon) 15%, transparent);
 }
 
 .pot {
   position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
   padding: .35em .9em; border-radius: 999px;
-  background: rgba(0,0,0,.35); color: #dfe8e2; font-size: 1em;
+  background: rgba(0,0,0,.45); color: #b6bcc4; font-size: 1em;
 }
 
 .dealer {
@@ -582,45 +591,49 @@ main {
 }
 .seat.hero { cursor: default; }
 
+/* Plaque horizontale : position à gauche, tapis à droite (en BB). */
 .plate {
   position: relative; z-index: 1;
-  display: flex; flex-direction: column; align-items: center;
-  min-width: 6em; padding: .25em .7em;
-  border-radius: .6em;
-  background: #1c232d; border: 2px solid #3a4553;
-  box-shadow: 0 4px 10px rgba(0,0,0,.45);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1em;
+  min-width: 7.6em; padding: .5em .85em;
+  border-radius: .55em;
+  background: #121317; border: 1px solid rgba(255,255,255,.08);
+  box-shadow: 0 .3em .9em rgba(0,0,0,.5);
   transition: border-color .3s, box-shadow .3s;
 }
 .plate .pos { font-weight: 700; font-size: 1.05em; }
-.plate .stack { color: var(--muted); font-size: .85em; }
+.plate .stack { color: var(--muted); font-size: .95em; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* 9max : sièges plus compacts pour que les 9 tiennent autour de la table. */
-.table.nine .plate { min-width: 5em; padding: .2em .45em; }
+.table.nine .plate { min-width: 6.4em; gap: .6em; padding: .45em .6em; }
 .table.nine .seat { font-size: .9em; }
 
-.seat:not(.hero):hover .plate { border-color: #6b7888; }
+.seat:not(.hero):hover .plate { border-color: rgba(255,255,255,.3); }
+/* Vilains encore dans le coup : liseré néon du profil ; héros : liseré blanc lumineux. */
+.seat.in-hand .plate {
+  border-color: var(--neon);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--neon) 40%, transparent), 0 0 1.1em color-mix(in srgb, var(--neon) 35%, transparent);
+}
 .seat.hero .plate {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(224,82,63,.25), 0 4px 14px rgba(0,0,0,.5);
+  border-color: #f8fafc;
+  box-shadow: 0 0 0 1px rgba(248,250,252,.45), 0 0 1.3em rgba(248,250,252,.3);
 }
 .seat.folded .plate { opacity: .45; }
 
-/* Cartes face cachée des vilains encore dans le coup : en éventail, à moitié cachées derrière la
-   plaque (même dos que les cartes jetées au fold dans le drill). */
+/* Cartes face cachée des vilains encore dans le coup : droites, côte à côte, à moitié cachées
+   derrière la plaque (même dos que les cartes jetées au fold dans le drill). */
 .hole {
-  position: absolute; left: 50%; top: -1.2em; z-index: 0;
-  display: flex; transform: translateX(-50%);
+  position: absolute; left: 50%; top: -1.25em; z-index: 0;
+  display: flex; gap: .12em; transform: translateX(-50%);
   opacity: 0; transition: opacity .3s; pointer-events: none;
 }
 .seat.in-hand .hole { opacity: 1; }
 .hole i {
-  width: 1.45em; height: 2.05em; border-radius: .22em;
-  border: .1em solid #f4f1e8;
-  background: repeating-linear-gradient(45deg, #9b1c1c 0 .2em, #b83232 .2em .4em);
-  box-shadow: 0 1px 4px rgba(0,0,0,.5);
+  width: 1.55em; height: 2.15em; border-radius: .2em;
+  border: 1px solid color-mix(in srgb, var(--neon) 70%, transparent);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--neon) 30%, #111) 0 .22em, color-mix(in srgb, var(--neon) 42%, #111) .22em .44em);
+  box-shadow: 0 0 .5em color-mix(in srgb, var(--neon) 35%, transparent);
 }
-.hole i:first-child { transform: rotate(-8deg); }
-.hole i + i { margin-left: -.55em; transform: rotate(8deg) translateY(.08em); }
 
 /* Drill : les sièges du héros et des vilains de la question deviennent cliquables pour verrouiller
    leur position (cadenas en haut à droite). */
@@ -870,6 +883,67 @@ body:not(.drilling) .drill-score { display: none; }
 .panel.drill-ok .drill-feedback, .panel.drill-mix .drill-feedback, .panel.drill-ko .drill-feedback { color: #fff; }
 .panel.drill-ok .drill-score, .panel.drill-mix .drill-score, .panel.drill-ko .drill-score { color: rgba(255,255,255,.75); }
 
+/* ---------- Drill : cartes du héros sur la table ---------- */
+
+/* Deux cartes face visible devant le siège du héros (placées par renderTable), à moitié cachées
+   par la plaque comme dans un logiciel de poker ; RNG à droite. Elles partent au centre au fold. */
+.hero-cards { display: none; }
+body.drilling .hero-cards {
+  position: absolute; z-index: 1; display: flex; align-items: flex-end; gap: .15em;
+  transform: translate(-50%, -100%);
+  transition: opacity .35s ease-in;
+  pointer-events: none;
+}
+/* Cartes droites, côte à côte, jeu quatre couleurs : fond de la couleur de la carte (pique gris
+   foncé, cœur rouge, carreau bleu, trèfle vert), valeur et symbole en blanc sur une ligne en haut ;
+   le bas passe derrière la plaque. */
+.hero-cards .drill-card {
+  font-size: 1.55em; width: 2.15em; height: 2.4em; border-radius: .14em;
+  display: flex; align-items: flex-start; justify-content: center; gap: .05em; padding-top: .1em;
+  background: #4a505b; color: #fff; border: .04em solid rgba(255,255,255,.22);
+  box-shadow: 0 .1em .35em rgba(0,0,0,.55);
+}
+.hero-cards .drill-card.red { background: #d3302f; color: #fff; }
+.hero-cards .drill-card.blue { background: #2468d6; color: #fff; }
+.hero-cards .drill-card.green { background: #1f9a4b; color: #fff; }
+.hero-cards .drill-card b { font-size: 1em; font-weight: 800; line-height: 1.1; }
+.hero-cards .drill-card i { font-style: normal; font-size: .9em; line-height: 1.15; }
+.hero-cards.mucked { opacity: 0; }
+.hero-cards .drill-rng { position: absolute; left: calc(100% + .6em); top: 0; min-width: 0; padding: .35em .55em; border-radius: .5em; }
+.hero-cards .drill-rng small { font-size: .75em; }
+.hero-cards .drill-rng b { font-size: 1.5em; line-height: 1.1; }
+
+/* Déroulant « Voir la range » : visible après la réponse, sur tous les écrans. */
+body.drilling.drill-answered .drill-range { display: block; }
+
+/* Grand écran : pendant le drill, pas de grille ; la table prend toute la hauteur libre, le
+   panneau devient une barre d'action sous la table, et la range s'ouvre par-dessus la table. */
+@media (min-width: 861px) and (min-height: 481px) {
+  body.drilling main { max-width: 1440px; }
+  /* Ligne Range / Suivant réservée avant la réponse : la table ne bouge pas quand elle apparaît. */
+  body.drilling .drill-nav { min-height: 44px; }
+  body.drilling .table-wrap { flex: 1; min-height: 0; height: auto; container-type: size; }
+  body.drilling .table {
+    --th: min(100cqh, calc((100cqw - 340px) / 2.2));
+    height: var(--th); font-size: clamp(10px, calc(var(--th) * .042), 18px);
+  }
+  body.drilling .range { flex: none; flex-direction: column; align-items: center; position: relative; }
+  body.drilling .grid { display: none; }
+  body.drilling .panel { width: min(860px, 100%); max-height: none; overflow: visible; padding: 12px 18px; }
+  body.drilling .drill-panel { padding-top: 0; gap: 2px; }
+  /* Quatre réponses (BB vs BU) sur une seule ligne aussi : le panneau garde la même hauteur à
+     chaque question, la table ne change pas de taille. */
+  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) { display: flex; gap: 12px; }
+  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { padding: 12px 8px; }
+  body.drilling .panel-head h2 { font-size: 18px; }
+  body.drilling.drill-answered.show-range .grid {
+    display: grid; position: absolute; z-index: 20; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%);
+    height: min(62vh, 520px); max-width: none; padding: 6px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.65);
+  }
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 860px), (max-height: 480px) {
@@ -925,6 +999,8 @@ body:not(.drilling) .drill-score { display: none; }
   }
   body.drilling.drill-answered.show-range .panel-main { visibility: hidden; }
   body.drilling.drill-answered .drill-range { display: block; }
+  /* Table plus haute pendant le drill (plus de grille à côté) : les sièges suivent, en %. */
+  body.drilling .table { aspect-ratio: 1.55 / 1; }
 
   /* Stats sur petit écran : fenêtre plein écran (défilement interne), grilles empilées. */
   #stats-modal { padding: 0; }
