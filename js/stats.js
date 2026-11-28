@@ -18,6 +18,7 @@
     { id: 'positions', label: 'Positions' },
     { id: 'classes', label: 'Mains' },
     { id: 'grids', label: 'Grilles' },
+    { id: 'evtime', label: 'EV & temps' },
     { id: 'progress', label: 'Progression' },
   ];
   const PERIODS = [
@@ -58,6 +59,9 @@
     e.villainPos = e.villain ? e.villain.split('+')[0] : null;
     e.spotKey = [e.kind, e.hero, e.villain || '', e.profile].join('|');
     e.cls = handClass(e.hand);
+    // EV GTO Wizard de la main (null = spot sans EV) et coût d'un fold à tort (son EV).
+    e.ev = D.handEv(e.kind, e.hero, e.villain, e.hand);
+    e.cost = e.grade === 'ko' && e.given === 'fold' && e.ev != null && !(e.kind === 'iso' && e.hero === 'BB') ? e.ev : null;
     return e;
   }
 
@@ -376,6 +380,67 @@
       '<figure><figcaption>Erreurs</figcaption>' + errors + errLegend + '</figure></div>';
   }
 
+  /* ---------- EV & temps ---------- */
+
+  const bbTxt = (x) => x.toFixed(2).replace('.', ',') + ' bb';
+  const secTxt = (x) => (x == null ? '—' : num(x) + ' s');
+
+  function renderEvTime(list) {
+    const tile = (v, label) => '<div class="st-tile"><b>' + v + '</b><span>' + label + '</span></div>';
+
+    // EV : seul le fold à tort a un coût connu (l'EV GTO Wizard de la main, fold = 0).
+    const covered = list.filter((e) => e.ev != null);
+    const costly = list.filter((e) => e.cost != null);
+    const lost = costly.reduce((t, e) => t + e.cost, 0);
+    const unpriced = list.filter((e) => e.grade === 'ko' && e.cost == null).length;
+    const evTiles = '<div class="st-tiles wide">' + tile(lost ? '−' + bbTxt(lost) : '0 bb', 'perdues en folds à tort') +
+      tile(covered.length ? '−' + num((lost / covered.length) * 100, 1) + ' bb' : '—', 'pour 100 décisions chiffrables') +
+      tile(costly.length, 'folds à tort chiffrés') + tile(unpriced, 'erreurs non chiffrées') + '</div>';
+    const byHand = [...groupBy(costly, (e) => e.spotKey + '|' + e.hand)].map(([k, l]) => ({ e: l[0], n: l.length, total: l.reduce((t, x) => t + x.cost, 0) }))
+      .filter((x) => x.total > 0).sort((a, b) => b.total - a.total).slice(0, 15);
+    const costRows = byHand.map(({ e, n, total }) => '<tr class="errors-hand" data-spot="' + esc(e.spotKey) + '" data-hand="' + e.hand + '">' +
+      '<td class="hand">' + e.hand + '</td><td>' + spotName(e) + ' ' + D.profileBadge(e.profile) + '</td>' +
+      '<td class="num">' + bbTxt(e.ev) + '</td><td class="num">' + n + '</td><td class="num"><b>−' + bbTxt(total) + '</b></td></tr>').join('');
+
+    // Temps de réponse (au-delà d'une minute : main laissée en plan, ignorée).
+    const timed = list.filter((e) => typeof e.dt === 'number' && e.dt > 0 && e.dt <= D.MAX_DT);
+    const med = (l) => D.median(l.map((e) => e.dt));
+    const timeTiles = '<div class="st-tiles wide">' + tile(secTxt(med(timed)), 'temps médian') +
+      tile(secTxt(med(timed.filter((e) => e.grade !== 'ko'))), 'sur les réponses justes') +
+      tile(secTxt(med(timed.filter((e) => e.grade === 'ko'))), 'sur les erreurs') +
+      tile(timed.length ? Math.round((timed.filter((e) => e.dt > 8).length / timed.length) * 100) + ' %' : '—', 'réponses de plus de 8 s') + '</div>';
+    const byKind = groupBy(timed, (e) => e.kind);
+    const kindRows = D.modes.filter((m) => byKind.has(m.id)).map((m) => {
+      const l = byKind.get(m.id);
+      return '<tr><td>' + m.label + '</td><td class="num">' + l.length + '</td><td class="num">' + secTxt(med(l)) + '</td>' +
+        '<td class="num">' + scoreTag(agg(l).score) + '</td></tr>';
+    }).join('');
+    const slow = [...groupBy(timed, (e) => e.spotKey + '|' + e.hand)].filter(([, l]) => l.length >= 2)
+      .map(([, l]) => ({ e: l[0], l, m: med(l) })).sort((a, b) => b.m - a.m).slice(0, 15);
+    const slowRows = slow.map(({ e, l, m }) => '<tr class="errors-hand" data-spot="' + esc(e.spotKey) + '" data-hand="' + e.hand + '">' +
+      '<td class="hand">' + e.hand + '</td><td>' + spotName(e) + ' ' + D.profileBadge(e.profile) + '</td>' +
+      '<td class="num">' + secTxt(m) + '</td><td class="num">' + l.length + '</td><td class="num">' + scoreTag(agg(l).score) + '</td></tr>').join('');
+
+    return sampleNote(list.length) +
+      '<h3 class="res-h">EV perdue <span>(EV GTO Wizard NL50 / live 9max, la même pour tous les profils)</span></h3>' + evTiles +
+      '<p class="st-note">GTO Wizard donne l\'EV de chaque main par rapport au fold : folder à tort une main qui se joue coûte exactement son EV. ' +
+      'Le coût d\'une relance ou d\'un call à tort n\'est pas dans les fichiers, ni l\'EV du squeeze et de l\'iso : ces erreurs sont comptées « non chiffrées ». ' +
+      'Une main jouée par la range du site mais pas par GTO Wizard coûte ≈ 0.</p>' +
+      (costRows
+        ? '<h3 class="res-h">Folds les plus coûteux <span>(clic : grilles du spot)</span></h3><div class="st-scroll"><table class="errors-table st-table">' +
+          '<thead><tr><th>Main</th><th>Spot</th><th class="num">EV</th><th class="num">Folds</th><th class="num">Total</th></tr></thead><tbody>' +
+          costRows + '</tbody></table></div>'
+        : '') +
+      '<h3 class="res-h">Temps de réponse <span>(réponses de plus d\'une minute ignorées)</span></h3>' + timeTiles +
+      (kindRows ? '<div class="st-scroll"><table class="errors-table st-table"><thead><tr><th>Thème</th><th class="num">Décisions</th>' +
+        '<th class="num">Temps médian</th><th class="num">Score</th></tr></thead><tbody>' + kindRows + '</tbody></table></div>' : '') +
+      (slowRows
+        ? '<h3 class="res-h">Mains les plus hésitantes <span>(au moins 2 réponses ; clic : grilles du spot)</span></h3><div class="st-scroll">' +
+          '<table class="errors-table st-table"><thead><tr><th>Main</th><th>Spot</th><th class="num">Temps médian</th><th class="num">Réponses</th>' +
+          '<th class="num">Score</th></tr></thead><tbody>' + slowRows + '</tbody></table></div>'
+        : '');
+  }
+
   /* ---------- Progression ---------- */
 
   // Largeur des graphiques en px, celle de la fenêtre (posée à chaque rendu de l'onglet) : les
@@ -541,7 +606,7 @@
 
   /* ---------- Fenêtre ---------- */
 
-  const RENDER = { overview: renderOverview, spots: renderSpots, positions: renderPositions, classes: renderClasses, grids: renderGrids, progress: renderProgress };
+  const RENDER = { overview: renderOverview, spots: renderSpots, positions: renderPositions, classes: renderClasses, grids: renderGrids, evtime: renderEvTime, progress: renderProgress };
 
   function renderFilters() {
     const present = (fn) => new Set(all.map(fn));
@@ -677,7 +742,7 @@
   const body = $('#stats-body');
   body.addEventListener('click', (e) => {
     const link = e.target.closest('[data-spot]');
-    if (link) { view.spot = link.dataset.spot; view.hand = null; setTab('grids'); return; }
+    if (link) { view.spot = link.dataset.spot; view.hand = link.dataset.hand || null; setTab('grids'); return; }
     const tabLink = e.target.closest('[data-tab]');
     if (tabLink) { setTab(tabLink.dataset.tab); return; }
     if (e.target.closest('#st-show-spot')) { showSpotInTable(); return; }

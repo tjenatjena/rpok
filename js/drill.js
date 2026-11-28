@@ -413,6 +413,30 @@
     });
   }
 
+  /* ---------- EV GTO Wizard (js/ev.js) et temps de réponse ---------- */
+
+  // EV GTO Wizard d'une main (bb, par rapport au fold : 0 = main foldée ou indifférente), ou null
+  // si le spot n'a pas d'EV (squeeze, iso, profils hors solveur compris : même EV pour tous).
+  // Seul le coût d'un fold à tort est donc connu exactement : l'EV de la main.
+  function handEv(kind, hero, villain, hand) {
+    const E = window.EV || {};
+    const byHand = kind === 'open' ? (E.open || {})[hero]
+      : kind === 'threebet' || kind === 'bbdef' ? ((E.threebet || {})[hero] || {})[villain]
+      : kind === 'vs3bet' ? ((E.vs3bet || {})[hero] || {})[villain] : null;
+    return byHand ? byHand[hand] || 0 : null;
+  }
+  // Coût d'une réponse : EV de la main pour un fold jugé faux, null si inconnu ou pas d'erreur.
+  const foldCost = (kind, hero, villain, hand, given, ok) =>
+    (!ok && given === 'fold' && !(kind === 'iso' && hero === 'BB') ? handEv(kind, hero, villain, hand) : null);
+  const bb = (x) => x.toFixed(2).replace('.', ',') + ' bb';
+  const secs = (x) => x.toFixed(1).replace('.', ',') + ' s';
+  // Temps de réponse retenus pour les moyennes (au-delà d'une minute : main laissée en plan).
+  const MAX_DT = 60;
+  const median = (xs) => {
+    const s = xs.slice().sort((a, b) => a - b);
+    return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
+  };
+
   // Ajoute la fréquence du fold (le reste) aux fréquences des réponses proposées.
   function withFoldFreq(freqs) {
     const sum = Object.values(freqs).reduce((a, b) => a + b, 0);
@@ -425,6 +449,7 @@
     $('#drill-range').textContent = 'Voir la range';
     $('#drill-feedback').textContent = '';
     $('#drill-feedback').className = 'drill-feedback';
+    $('#drill-meta').textContent = '';
     clearDrillFx();
     const cls = { '3bet': 'threebet', '4bet': 'fourbet', '3blin': 'threebet-lin', '3bpol': 'threebet-pol' };
     $('#drill-actions').innerHTML = drillQuestion.answers.map((a) =>
@@ -496,7 +521,14 @@
     if (!ok && state.drill === 'leaks') requeueLeak(q);
     drillStats.total++;
     if (ok) drillStats.correct++;
-    drillSession.push({ q, action, verdict });
+    const dt = (Date.now() - q.shownAt) / 1000;
+    const ev = handEv(q.kind, q.hero, q.villain, q.hand);
+    const cost = foldCost(q.kind, q.hero, q.villain, q.hand, action, ok);
+    drillSession.push({ q, action, verdict, dt, cost });
+    // Ligne discrète sous le verdict : temps de réponse, EV GTO de la main, coût d'un fold à tort.
+    $('#drill-meta').textContent = secs(dt) +
+      (ev != null ? ' · EV GTO de la main : ' + (ev > 0 ? '+' + bb(ev) : '≈ 0 bb') : '') +
+      (cost ? ' · fold à tort : −' + bb(cost) : '');
     drillAnswered = true;
     document.body.classList.add('drill-answered');
 
@@ -657,9 +689,13 @@
       '<circle class="fill" cx="60" cy="60" r="52" stroke-dasharray="' + RING_C + '" stroke-dashoffset="' + RING_C + '"/></svg>' +
       '<div class="val"><b>' + score + '%</b><small>' + (ok + mix) + ' / ' + n + '</small></div></div>';
     const stat = (v, label, color) => '<span class="res-stat" style="--c:' + color + '"><b>' + v + '</b> ' + label + '</span>';
+    const med = median(answers.map((a) => a.dt).filter((x) => x > 0 && x <= MAX_DT));
+    const lost = answers.reduce((t, a) => t + (a.cost || 0), 0);
     const stats = '<div class="res-stats">' + stat(ok, ok > 1 ? 'justes' : 'juste', '#3fa96b') +
       (mix ? stat(mix, mix > 1 ? 'mixtes' : 'mixte', '#e3b31b') : '') +
-      stat(ko, ko > 1 ? 'erreurs' : 'erreur', '#e0523f') + '</div>';
+      stat(ko, ko > 1 ? 'erreurs' : 'erreur', '#e0523f') + '</div>' +
+      '<div class="res-stats res-meta">' + (med != null ? stat(secs(med), 'par main (médiane)', '#8a96a6') : '') +
+      (lost > 0 ? stat('−' + bb(lost), 'en folds à tort (EV GTO)', '#e0523f') : '') + '</div>';
 
     // Score par thème en barres (seulement si la série mélange plusieurs types de question).
     const byKind = {};
@@ -689,7 +725,7 @@
 
     // Erreurs dans l'ordre de la série : main, spot, réponse donnée barrée → stratégie de la main.
     const errors = answers.map((a, i) => Object.assign({ i }, a)).filter((a) => a.verdict === 'ko')
-      .map(({ i, q, action }) => {
+      .map(({ i, q, action, cost }) => {
         const strat = q.answers.filter((x) => (q.freqs[x] || 0) > MIX_EPS)
           .sort((x, y) => q.freqs[y] - q.freqs[x])
           .map((x) => (q.freqs[x] < 1 - MIX_EPS ? Math.round(q.freqs[x] * 100) + '% ' : '') + answerLabel(x, q))
@@ -699,7 +735,8 @@
           '<div><div class="res-spot">' + drillSpotLabel(q) + ' ' + profileBadge(q.profile) + '</div>' +
           '<div class="res-what"><span class="given">' + answerLabel(action, q) + '</span> → ' + strat +
           (q.rng != null && q.answers.filter((x) => (q.freqs[x] || 0) > MIX_EPS).length > 1
-            ? ' · RNG ' + q.rng + ' → ' + answerLabel(q.rngAnswer, q) : '') + '</div></div>' +
+            ? ' · RNG ' + q.rng + ' → ' + answerLabel(q.rngAnswer, q) : '') +
+          (cost ? ' · <b class="res-cost">−' + bb(cost) + '</b>' : '') + '</div></div>' +
           '<span class="res-num">#' + (i + 1) + '</span></div><div class="res-range" hidden></div></li>';
       }).join('');
 
@@ -1255,7 +1292,7 @@
     log: { events: () => loadEvents().map(decodeEvent), archive: loadArchive },
     // Pour stats.js : modes et types de question, libellés, couleurs de score, range d'un spot.
     modes: DRILL_MODES, kinds: DRILL_KINDS, MIX_EPS, answerLabel, spotLabel: drillSpotLabel, profileBadge,
-    scoreColor, RING_C, miniRangeHtml, showSpot, eventOk, HAND_CLASSES, handClass,
+    scoreColor, RING_C, miniRangeHtml, showSpot, eventOk, HAND_CLASSES, handClass, handEv, MAX_DT, median,
     question: () => drillQuestion,
     answered: () => drillAnswered,
     questionVillains: drillQuestionVillains,
