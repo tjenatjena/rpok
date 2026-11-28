@@ -29,7 +29,7 @@
   // et actions de la range regroupées sous chaque réponse (le reste = fold). « hero » restreint
   // les positions du héros : le 3b exclut BB, dont la défense face à un open a son propre mode.
   //   3bet / 5bet all-in et variantes BB (value / linéaire / polarisé) -> 3bet
-  //   4bet all-in -> 4bet ; « call si 3b petit » -> fold (3bet de taille standard)
+  //   4bet all-in et 4bet light -> 4bet ; « call si 3b petit » -> fold (3bet de taille standard)
   //   « call si baleine en blindes » -> fold (pas de baleine par défaut)
   //   iso « large » (mains jouées en plus / iso à une autre taille) -> iso
   const THREEBET_ACTIONS = ['5bet', '3bet', '3bvalue', '3blin', '3bpol'];
@@ -37,7 +37,7 @@
     open: { spot: 'open', answers: ['fold', 'raise'], groups: { raise: ['raise'] } },
     threebet: { spot: 'threebet', answers: ['fold', 'call', '3bet'], groups: { '3bet': THREEBET_ACTIONS, call: ['call'] }, hero: (h) => h !== 'BB' },
     bbdef: { spot: 'threebet', answers: ['fold', 'call', '3bet'], groups: { '3bet': THREEBET_ACTIONS, call: ['call'] }, hero: (h) => h === 'BB' },
-    vs3bet: { spot: 'vs3bet', answers: ['fold', 'call', '4bet'], groups: { '4bet': ['4bet', 'jam'], call: ['call'] } },
+    vs3bet: { spot: 'vs3bet', answers: ['fold', 'call', '4bet'], groups: { '4bet': ['4bet', '4betlight', 'jam'], call: ['call'] } },
     squeeze: { spot: 'squeeze', answers: ['fold', 'call', 'squeeze'], groups: { squeeze: ['squeeze'], call: ['call'] } },
     iso: { spot: 'iso', answers: ['fold', 'iso'], groups: { iso: ['iso', 'large'] } },
   };

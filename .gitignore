@@ -3,3 +3,7 @@ rm/preflop/Masterclass KT 2026.rm
 rm/preflop/www.kill-tilt.fr.html
 rm/preflop/www.kill-tilt.fr_files/
 rm/preflop/Masterclass_KT_Stats_GTO.xlsx
+
+# Rapports d'analyse PT4 (contiennent le pseudo du héros)
+analyse-pt4/
+__pycache__/
