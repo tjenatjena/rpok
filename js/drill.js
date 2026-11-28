@@ -114,6 +114,8 @@
   let drillStats = { correct: 0, total: 0 };
   // Réponses de la série en cours : { q, action, verdict } (verdict de drillVerdict).
   let drillSession = [];
+  // Identifiant de la série en cours (journal v2), posé au lancement du drill.
+  let drillSessionId = null;
   // Résultat de la dernière série terminée (réaffichable depuis le menu Drill).
   let lastDrillResult = null;
   let drillQuestion = null;
@@ -251,7 +253,7 @@
     state.hero = hero;
     state.profile = profile;
     state.villain = drillVillains(kind, villain);
-    drillQuestion = { kind, villain, hero, profile, hand, correct, answers, groups, freqs: withFoldFreq(freqs), spot: byProfile[profile], mix: strat[hand] };
+    drillQuestion = { kind, villain, hero, profile, hand, correct, answers, groups, freqs: withFoldFreq(freqs), spot: byProfile[profile], mix: strat[hand], shownAt: Date.now() };
     drillAnswered = false;
     renderDrillButtons();
   }
@@ -330,7 +332,7 @@
     const q = drillQuestion;
     const verdict = drillVerdict(q, action);
     const ok = verdict !== 'ko';
-    recordDrillAnswer(q, action, ok);
+    recordDrillAnswer(q, action);
     drillStats.total++;
     if (ok) drillStats.correct++;
     drillSession.push({ q, action, verdict });
@@ -585,6 +587,7 @@
     if (mode) {
       drillStats = { correct: 0, total: 0 };
       drillSession = [];
+      drillSessionId = Date.now().toString(36);
       newDrillQuestion();
     } else {
       drillQuestion = null;
@@ -639,39 +642,149 @@
 
   /* ---------- Journal des erreurs du drill ---------- */
 
-  // Chaque réponse du drill est cumulée dans localStorage (propre à ce navigateur), par question :
-  // clé « type|héros|ouvreur|profil|main » -> { n: réponses, w: erreurs, mix: erreurs où la réponse
-  // donnée avait quand même une fréquence > 0 (main mixte, souvent juste le tirage),
-  // m: { 'donnée>attendue': nombre } }.
-  const DRILL_LOG_KEY = 'rpok.drillLog.v1';
+  // Deux journaux dans localStorage (propres à ce navigateur, d'où l'export / import JSON) :
+  //  - v2 (DRILL_EVENTS_KEY) : une ligne par réponse, en tableau compact (champs de EVENT_FIELDS) :
+  //    t = horodatage (s), sid = identifiant de la série (début du drill, base 36), fmt = 6 | 9,
+  //    mode = mode du menu ('all' ou un type), kind / hero / villain (null pour l'open, « ouvreur+caller »
+  //    pour le squeeze) / profile / hand, given = réponse donnée, freqs = fréquences de la main par
+  //    réponse proposée (seules celles > 0, fold compris, dans l'ordre des boutons), dt = temps de
+  //    réponse (s). Base des statistiques.
+  //  - v1 (DRILL_ARCHIVE_KEY) : ancien cumul sans date, par clé « type|héros|vilain|profil|main » ->
+  //    { n: réponses, w: erreurs, mix: anciennes erreurs sur main mixte, m: { 'donnée>attendue': nombre } }.
+  //    Plus écrit par le drill ; reçoit les réponses v2 les plus anciennes quand le journal déborde.
+  // La fenêtre Erreurs additionne les deux.
+  const DRILL_EVENTS_KEY = 'rpok.drillLog.v2';
+  const DRILL_ARCHIVE_KEY = 'rpok.drillLog.v1';
+  const EVENT_FIELDS = ['t', 'sid', 'fmt', 'mode', 'kind', 'hero', 'villain', 'profile', 'hand', 'given', 'freqs', 'dt'];
+  // Au-delà (environ 4 Mo), les réponses les plus anciennes passent dans l'archive v1.
+  const MAX_EVENTS = 40000;
+  const ARCHIVE_CHUNK = 5000;
 
-  function loadDrillLog() {
-    try { return JSON.parse(localStorage.getItem(DRILL_LOG_KEY)) || {}; } catch (e) { return {}; }
-  }
+  const readJson = (key, empty) => {
+    try { return JSON.parse(localStorage.getItem(key)) || empty; } catch (e) { return empty; }
+  };
+  const loadArchive = () => readJson(DRILL_ARCHIVE_KEY, {});
+  const loadEvents = () => {
+    const ev = readJson(DRILL_EVENTS_KEY, []);
+    return Array.isArray(ev) ? ev : [];
+  };
+  const decodeEvent = (arr) => Object.fromEntries(EVENT_FIELDS.map((k, i) => [k, arr[i] === undefined ? null : arr[i]]));
+  const eventKey = (e) => [e.kind, e.hero, e.villain || '', e.profile, e.hand].join('|');
 
-  function saveDrillLog(log) {
-    try { localStorage.setItem(DRILL_LOG_KEY, JSON.stringify(log)); } catch (e) { /* stockage indisponible */ }
-  }
+  // Réponse de référence = la plus fréquente (à égalité, la première dans l'ordre des boutons).
+  const refAnswer = (freqs) => Object.keys(freqs).reduce((a, b) => (freqs[b] > freqs[a] ? b : a));
 
-  // ok = réponse jouée à une fréquence > 0 (voir drillVerdict) : seules les autres sont des
-  // erreurs. « mix » ne compte plus que les erreurs enregistrées avant cette règle.
-  function recordDrillAnswer(q, action, ok) {
-    const log = loadDrillLog();
-    const key = [q.kind, q.hero, q.villain || '', q.profile, q.hand].join('|');
-    const e = log[key] || (log[key] = { n: 0, w: 0, mix: 0, m: {} });
-    e.n++;
-    if (!ok) {
-      e.w++;
-      const k = action + '>' + q.correct;
-      e.m[k] = (e.m[k] || 0) + 1;
+  // Ajoute une réponse v2 (décodée) au cumul façon v1 : erreur = réponse jouée à 0 %.
+  function addToCumul(log, e) {
+    const c = log[eventKey(e)] || (log[eventKey(e)] = { n: 0, w: 0, mix: 0, m: {} });
+    c.n++;
+    if ((e.freqs[e.given] || 0) <= MIX_EPS) {
+      c.w++;
+      const k = e.given + '>' + refAnswer(e.freqs);
+      c.m[k] = (c.m[k] || 0) + 1;
     }
-    saveDrillLog(log);
+  }
+
+  // Enregistre le journal ; s'il est trop gros (ou que le stockage est plein), les réponses les
+  // plus anciennes sont versées dans l'archive v1 et on réessaie.
+  function saveEvents(events) {
+    for (;;) {
+      if (events.length > MAX_EVENTS) events = archiveOldest(events, events.length - MAX_EVENTS + ARCHIVE_CHUNK);
+      try {
+        localStorage.setItem(DRILL_EVENTS_KEY, JSON.stringify(events));
+        return;
+      } catch (err) {
+        if (!events.length) return; // stockage indisponible
+        events = archiveOldest(events, Math.max(1, Math.ceil(events.length / 5)));
+      }
+    }
+  }
+
+  function archiveOldest(events, count) {
+    const archive = loadArchive();
+    events.slice(0, count).forEach((ev) => addToCumul(archive, decodeEvent(ev)));
+    try { localStorage.setItem(DRILL_ARCHIVE_KEY, JSON.stringify(archive)); } catch (e) { /* tant pis */ }
+    return events.slice(count);
+  }
+
+  function recordDrillAnswer(q, action) {
+    const freqs = {};
+    Object.entries(q.freqs).forEach(([a, f]) => { if (f > MIX_EPS) freqs[a] = Math.round(f * 1000) / 1000; });
+    const e = {
+      t: Math.round(Date.now() / 1000), sid: drillSessionId, fmt: state.format === '9max' ? 9 : 6, mode: state.drill,
+      kind: q.kind, hero: q.hero, villain: q.villain || null, profile: q.profile, hand: q.hand, given: action, freqs,
+      dt: Math.min(600, Math.round((Date.now() - q.shownAt) / 100) / 10),
+    };
+    const events = loadEvents();
+    events.push(EVENT_FIELDS.map((k) => e[k]));
+    saveEvents(events);
+  }
+
+  // Cumul façon v1 de tout l'historique (archive + réponses v2).
+  function drillLog() {
+    const log = {};
+    Object.entries(loadArchive()).forEach(([k, e]) => {
+      log[k] = { n: e.n || 0, w: e.w || 0, mix: e.mix || 0, m: Object.assign({}, e.m) };
+    });
+    loadEvents().forEach((ev) => addToCumul(log, decodeEvent(ev)));
+    return log;
+  }
+
+  /* Export / import du journal (fichier JSON) : seul moyen de réunir l'historique de plusieurs
+     navigateurs (PC, téléphone). L'import fusionne : réponses v2 déjà présentes ignorées, et pour
+     l'archive v1, la plus fournie des deux entrées de chaque clé est gardée. */
+
+  function exportDrillLog() {
+    const data = { app: 'rpok', v: 2, exported: new Date().toISOString(), fields: EVENT_FIELDS, archive: loadArchive(), events: loadEvents() };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rpok-drill-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function importDrillLog(text) {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { data = null; }
+    if (!data || data.app !== 'rpok' || !Array.isArray(data.events)) {
+      alert('Fichier non reconnu : choisis un export RPok (rpok-drill-….json).');
+      return;
+    }
+    const valid = (ev) => Array.isArray(ev) && ev.length >= 11 && DRILL_KINDS[ev[4]] && typeof ev[8] === 'string' &&
+      typeof ev[9] === 'string' && ev[10] && typeof ev[10] === 'object';
+    const events = loadEvents();
+    const seen = new Set(events.map((ev) => JSON.stringify(ev)));
+    let added = 0, dup = 0;
+    data.events.filter(valid).forEach((ev) => {
+      const k = JSON.stringify(ev);
+      if (seen.has(k)) { dup++; return; }
+      seen.add(k);
+      events.push(ev);
+      added++;
+    });
+    events.sort((a, b) => a[0] - b[0]);
+    let archived = 0;
+    if (data.archive && typeof data.archive === 'object') {
+      const archive = loadArchive();
+      Object.entries(data.archive).forEach(([k, e]) => {
+        if (e && e.n > 0 && (!archive[k] || e.n > archive[k].n)) { archive[k] = e; archived++; }
+      });
+      try { localStorage.setItem(DRILL_ARCHIVE_KEY, JSON.stringify(archive)); } catch (e) { /* stockage plein */ }
+    }
+    saveEvents(events);
+    alert(added + ' réponse' + (added > 1 ? 's' : '') + ' importée' + (added > 1 ? 's' : '') +
+      (dup ? ', ' + dup + ' déjà présente' + (dup > 1 ? 's' : '') : '') +
+      (archived ? ' ; ' + archived + ' entrée' + (archived > 1 ? 's' : '') + ' de l\'ancien journal' : '') + '.');
+    openErrors();
   }
 
   // Entrées du journal, filtrées par type de question ('all' ou une clé de DRILL_KINDS) et par
   // profil. Les réponses 3b de BB enregistrées avant le mode « Def BB » y sont rangées.
   function drillLogEntries(mode, profile) {
-    return Object.entries(loadDrillLog()).map(([key, e]) => {
+    return Object.entries(drillLog()).map(([key, e]) => {
       const [k, hero, villain, prof, hand] = key.split('|');
       const kind = k === 'threebet' && hero === 'BB' ? 'bbdef' : k;
       return Object.assign({ key, kind, hero, villain: villain || null, profile: prof, hand }, e);
@@ -797,9 +910,22 @@
       if (row) showErrorHand(row.dataset.key);
     });
     $('#errors-reset').addEventListener('click', () => {
-      if (!confirm('Effacer tout le journal des erreurs du drill ?')) return;
-      saveDrillLog({});
+      if (!confirm('Effacer tout l\'historique du drill (erreurs et statistiques) ? Pense à l\'exporter avant.')) return;
+      try {
+        localStorage.removeItem(DRILL_EVENTS_KEY);
+        localStorage.removeItem(DRILL_ARCHIVE_KEY);
+      } catch (e) { /* stockage indisponible */ }
       openErrors();
+    });
+    $('#errors-export').addEventListener('click', exportDrillLog);
+    $('#errors-import').addEventListener('click', () => $('#errors-import-file').click());
+    $('#errors-import-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => importDrillLog(reader.result);
+      reader.readAsText(file);
     });
   }
 
@@ -874,6 +1000,9 @@
       bindControls();
       bindKeys();
     },
+    // Historique du drill pour les statistiques : réponses v2 décodées (voir EVENT_FIELDS) et
+    // archive v1 (cumul sans date).
+    log: { events: () => loadEvents().map(decodeEvent), archive: loadArchive },
     question: () => drillQuestion,
     answered: () => drillAnswered,
     questionVillains: drillQuestionVillains,

@@ -154,7 +154,7 @@ main {
 .errors-table .hand { font-weight: 700; }
 .errors-hand { cursor: pointer; }
 .errors-hand:hover td { background: var(--surface-2); }
-.modal-foot { display: flex; justify-content: flex-end; }
+.modal-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 
 /* Fenêtre de fin de série du drill (score + erreurs). */
 .drill-menu .drill-last + .drill-errors { margin-top: 0; }
