@@ -109,6 +109,12 @@ main {
 /* Entrée « Erreurs » du menu Drill (ouvre le journal des erreurs). */
 .drill-menu .drill-errors { margin-top: 4px; color: var(--muted); }
 .drill-menu .drill-errors:hover { color: var(--text); }
+/* Nombre de fuites à reprendre maintenant (entrée Mes fuites) et interrupteur RNG. */
+.drill-leaks-n:not(:empty) {
+  display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px;
+  background: var(--accent); color: #fff; font-size: 11px; line-height: 16px; text-align: center;
+}
+.drill-menu .drill-rng-toggle.on { color: var(--text); border-color: var(--accent); }
 
 /* ---------- Journal des erreurs du drill ---------- */
 
@@ -185,7 +191,7 @@ main {
   text-transform: uppercase; color: var(--muted);
 }
 .res-h span { text-transform: none; letter-spacing: 0; font-weight: 400; }
-.res-kinds { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; }
+.res-kinds { display: grid; grid-template-columns: 13em 1fr auto; gap: 8px 12px; align-items: center; }
 .res-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .res-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
 .res-pct { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
@@ -647,6 +653,15 @@ main {
   box-shadow: 0 4px 10px rgba(0,0,0,.4);
   border: 1px solid rgba(0,0,0,.15);
 }
+/* Option RNG : nombre de 1 à 100 à droite des cartes. */
+.drill-rng {
+  align-self: center; min-width: 46px; padding: 6px 8px; border-radius: 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.drill-rng[hidden] { display: none; }
+.drill-rng small { font-size: 10px; font-weight: 700; letter-spacing: .5px; color: var(--muted); }
+.drill-rng b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .drill-card.red { color: #d32f2f; }
 .drill-card.blue { color: #1565c0; }
 .drill-card.green { color: #2e7d32; }

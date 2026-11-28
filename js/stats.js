@@ -38,36 +38,15 @@
   const LINE = '#338ced';
   const MIN_SPOT = 10; // décisions minimum pour classer un spot ou une catégorie dans « À travailler »
 
-  /* ---------- Catégories de mains ---------- */
-
-  const RANKS = 'AKQJT98765432';
-  const CLASSES = [
-    { id: 'premium', label: 'Premiums (QQ+, AK)' },
-    { id: 'pairsMid', label: 'Paires JJ–88' },
-    { id: 'pairsLow', label: 'Petites paires 77–22' },
-    { id: 'axs', label: 'Ax suited' },
-    { id: 'axo', label: 'Ax offsuit' },
-    { id: 'bwys', label: 'Broadways suited' },
-    { id: 'bwyo', label: 'Broadways offsuit' },
-    { id: 'sc', label: 'Suited connectées / 1-gap' },
-    { id: 'weaks', label: 'Autres suited' },
-    { id: 'weako', label: 'Autres offsuit' },
-  ];
-  function handClass(h) {
-    const r1 = RANKS.indexOf(h[0]), r2 = RANKS.indexOf(h[1]);
-    if (h.length === 2) return r1 <= 2 ? 'premium' : r1 <= 6 ? 'pairsMid' : 'pairsLow';
-    const suited = h[2] === 's';
-    if (h[0] === 'A') return h[1] === 'K' ? 'premium' : suited ? 'axs' : 'axo';
-    if (r2 <= 4) return suited ? 'bwys' : 'bwyo';
-    if (suited && r2 - r1 <= 2) return 'sc';
-    return suited ? 'weaks' : 'weako';
-  }
+  // Catégories de mains : définies dans drill.js (aussi utilisées en fin de série).
+  const CLASSES = D.HAND_CLASSES;
+  const handClass = D.handClass;
 
   /* ---------- Données ---------- */
 
   // Réponse enrichie : famille de la réponse donnée, fréquences attendues par famille, note
   // (best = action la plus fréquente de la main, good = jouée à une fréquence > 0 mais pas la plus
-  // fréquente, ko = jouée à 0 %).
+  // fréquente, ko = jouée à 0 % ; avec l'option RNG : best = réponse du RNG, ko = toute autre).
   function enrich(e) {
     const exp = { fold: 0, call: 0, raise: 0 };
     Object.entries(e.freqs).forEach(([a, v]) => { exp[family(a)] += v; });
@@ -75,7 +54,7 @@
     const top = Math.max(0, ...Object.values(e.freqs));
     e.fam = family(e.given);
     e.exp = exp;
-    e.grade = f <= EPS ? 'ko' : f >= top - EPS ? 'best' : 'good';
+    e.grade = e.rng != null ? (D.eventOk(e) ? 'best' : 'ko') : f <= EPS ? 'ko' : f >= top - EPS ? 'best' : 'good';
     e.villainPos = e.villain ? e.villain.split('+')[0] : null;
     e.spotKey = [e.kind, e.hero, e.villain || '', e.profile].join('|');
     e.cls = handClass(e.hand);

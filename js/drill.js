@@ -13,9 +13,11 @@
 
   /* ---------- Drill (entraînement sur tous les spots) ---------- */
 
-  // Modes du menu Drill ; 'all' mélange au hasard les questions des autres modes.
+  // Modes du menu Drill ; 'all' mélange au hasard les questions des autres modes, 'leaks' (Mes
+  // fuites) reprend les mains ratées en répétition espacée puis les spots les plus faibles.
   const DRILL_MODES = [
     { id: 'all', label: 'ALL' },
+    { id: 'leaks', label: 'Mes fuites' },
     { id: 'open', label: 'Open' },
     { id: 'threebet', label: '3b' },
     { id: 'bbdef', label: 'Def BB' },
@@ -208,8 +210,8 @@
     renderProfiles();
   }
 
-  // Types de question d'un mode du menu ('all' = tous).
-  const drillKinds = (mode) => (mode === 'all' ? Object.keys(DRILL_KINDS) : [mode]);
+  // Types de question d'un mode du menu ('all' et 'leaks' = tous).
+  const drillKinds = (mode) => (mode === 'all' || mode === 'leaks' ? Object.keys(DRILL_KINDS) : [mode]);
 
   // Profils proposés dans le sous-menu d'un mode : ceux qui ont au moins une range interrogeable.
   function drillProfiles(mode) {
@@ -225,9 +227,16 @@
       ids = drillProfileIds(state.drillProfile);
       kinds = drillKinds(state.drill).filter((k) => drillSituationsFor(k, ids).length);
     }
+    if (state.drill === 'leaks' && newLeakQuestion(ids, kinds)) return;
     const kind = pick(kinds);
     const { hero, villain, byProfile } = pick(drillSituationsFor(kind, ids));
     const profile = pick(PROFILES.map((p) => p.id).filter((id) => byProfile[id] && (!ids || ids.includes(id))));
+    setQuestion(kind, hero, villain, byProfile, profile, null);
+  }
+
+  // Pose la question d'un spot ; hand = main imposée (Mes fuites) ou null pour la tirer (mains
+  // border en priorité). Renvoie false si la main imposée ne peut pas arriver dans ce spot.
+  function setQuestion(kind, hero, villain, byProfile, profile, forcedHand) {
     const strat = buildStrategy(byProfile[profile]);
     // Fréquences par réponse proposée (actions de la range regroupées, voir DRILL_KINDS).
     const { answers, groups } = drillAnswerSet(kind, byProfile[profile]);
@@ -242,9 +251,13 @@
       const openStrat = heroOpenStrategy(profile, hero);
       if (openStrat) pool = new Set(allHands().filter((h) => openStrat[h].fold < 0.999));
     }
-    const candidates = pool ? [...pool] : allHands();
-    const border = borderHands(freqsOf, pool);
-    const hand = pickWeightedHand(border.length && Math.random() < DRILL_BORDER_SHARE ? border : candidates);
+    if (forcedHand && pool && !pool.has(forcedHand)) return false;
+    let hand = forcedHand;
+    if (!hand) {
+      const candidates = pool ? [...pool] : allHands();
+      const border = borderHands(freqsOf, pool);
+      hand = pickWeightedHand(border.length && Math.random() < DRILL_BORDER_SHARE ? border : candidates);
+    }
     // Réponse de référence = la plus fréquente (sert au journal des confusions) ; toute réponse
     // jouée à une fréquence > 0 compte comme juste (voir drillVerdict).
     const freqs = freqsOf(hand);
@@ -253,9 +266,151 @@
     state.hero = hero;
     state.profile = profile;
     state.villain = drillVillains(kind, villain);
-    drillQuestion = { kind, villain, hero, profile, hand, correct, answers, groups, freqs: withFoldFreq(freqs), spot: byProfile[profile], mix: strat[hand], shownAt: Date.now() };
+    // Option RNG : un nombre de 1 à 100 décide de la réponse attendue sur une main mixte.
+    const rng = drillRng ? 1 + Math.floor(Math.random() * 100) : null;
+    drillQuestion = {
+      kind, villain, hero, profile, hand, correct, answers, groups, freqs: all, spot: byProfile[profile], mix: strat[hand],
+      shownAt: Date.now(), rng, rngAnswer: rng != null ? rngAnswer(all, rng) : null, leak: !!forcedHand,
+    };
     drillAnswered = false;
     renderDrillButtons();
+    return true;
+  }
+
+  /* ---------- Option RNG des mains mixtes ---------- */
+
+  // Réponses rangées de la plus agressive à la moins agressive (relances dans l'ordre des boutons,
+  // donc 3b liné avant 3b pola, puis call, puis fold) ; le RNG tombe dans un de leurs segments :
+  // ex. 50 % raise / 50 % fold -> 1 à 50 = raise, 51 à 100 = fold.
+  const aggression = (a) => (a === 'fold' ? 0 : a === 'call' ? 1 : 2);
+  function rngAnswer(freqs, rng) {
+    const keys = Object.keys(freqs).filter((a) => freqs[a] > MIX_EPS).sort((a, b) => aggression(b) - aggression(a));
+    let acc = 0;
+    for (const a of keys) {
+      acc += freqs[a] * 100;
+      if (rng <= acc + 1e-6) return a;
+    }
+    return keys[keys.length - 1];
+  }
+
+  const DRILL_RNG_KEY = 'rpok.drillRng';
+  let drillRng = false;
+  try { drillRng = localStorage.getItem(DRILL_RNG_KEY) === '1'; } catch (e) { /* stockage indisponible */ }
+
+  /* ---------- Mes fuites : répétition espacée des mains ratées ---------- */
+
+  // Une main ratée (type|héros|vilain|profil|main) reste une fuite tant qu'elle n'a pas été jouée
+  // juste LEAK_MASTERED fois d'affilée ; après n bonnes réponses, elle redevient « due »
+  // LEAK_INTERVALS[n] jours après la dernière. Dans la série, une erreur la remet en file
+  // quelques questions plus loin. Le reste des questions vient des spots au plus faible score.
+  const LEAK_MASTERED = 3;
+  const LEAK_INTERVALS = [0, 1, 3];
+  const LEAK_SHARE = 0.7; // part des questions prises dans les fuites dues (s'il y en a)
+  const LEAK_REQUEUE = [3, 5]; // une erreur revient entre 3 et 5 questions plus tard
+  let leakCache = [], weakCache = [], leakQueue = [], leakAsked = new Set();
+
+  // Fuites du journal (archive v1 sans date comprise : ses erreurs comptent comme récentes).
+  function leakItems() {
+    const items = new Map();
+    const get = (key) => {
+      if (!items.has(key)) items.set(key, { key, n: 0, ko: 0, streak: 0, last: 0, leak: false });
+      return items.get(key);
+    };
+    Object.entries(loadArchive()).forEach(([k, e]) => {
+      const real = (e.w || 0) - (e.mix || 0);
+      if (real <= 0) return;
+      const [k0, hero, villain, profile, hand] = k.split('|');
+      const it = get([k0 === 'threebet' && hero === 'BB' ? 'bbdef' : k0, hero, villain, profile, hand].join('|'));
+      it.n += e.n || 0;
+      it.ko += real;
+      it.leak = true;
+    });
+    loadEvents().forEach((arr) => {
+      const e = decodeEvent(arr);
+      const it = get(eventKey(e));
+      it.n++;
+      it.last = e.t;
+      if (eventOk(e)) it.streak++;
+      else { it.ko++; it.streak = 0; it.leak = true; }
+    });
+    const now = Date.now() / 1000;
+    return [...items.values()].filter((it) => it.leak && it.streak < LEAK_MASTERED && DRILL_KINDS[it.key.split('|')[0]]).map((it) => {
+      const [kind, hero, villain, profile, hand] = it.key.split('|');
+      return Object.assign(it, { kind, hero, villain: villain || null, profile, hand, due: it.last + LEAK_INTERVALS[it.streak] * 86400 <= now });
+    });
+  }
+
+  // Spots (type|héros|vilain|profil) du journal v2 avec au moins une erreur, du plus faible au
+  // moins faible (score lissé vers le score global, voir stats.js).
+  function weakSpots() {
+    const spots = new Map();
+    let ok = 0, n = 0;
+    loadEvents().forEach((arr) => {
+      const e = decodeEvent(arr);
+      const k = [e.kind, e.hero, e.villain || '', e.profile].join('|');
+      const s = spots.get(k) || { k, kind: e.kind, hero: e.hero, villain: e.villain || null, profile: e.profile, n: 0, ok: 0 };
+      spots.set(k, s);
+      s.n++;
+      n++;
+      if (eventOk(e)) { s.ok++; ok++; }
+    });
+    const global = n ? ok / n : 0.9;
+    return [...spots.values()].filter((s) => s.ok < s.n && DRILL_KINDS[s.kind])
+      .map((s) => Object.assign(s, { score: (s.ok + 8 * global) / (s.n + 8) }))
+      .sort((a, b) => a.score - b.score);
+  }
+
+  function weightedPick(list, weight) {
+    const total = list.reduce((t, x) => t + weight(x), 0);
+    let r = Math.random() * total;
+    for (const x of list) { r -= weight(x); if (r <= 0) return x; }
+    return list[list.length - 1];
+  }
+
+  // Fuites dues jouables avec le format, le profil et les verrous en cours (menu : compteur).
+  function playableLeaks(ids, kinds, list = leakItems()) {
+    return list.filter((it) => kinds.includes(it.kind) && (!ids || ids.includes(it.profile)) && leakSituation(it, ids));
+  }
+
+  const leakSituation = (it, ids) => drillSituationsFor(it.kind, ids).find((s) =>
+    s.hero === it.hero && (s.villain || null) === it.villain && s.byProfile[it.profile]);
+
+  // Question du mode Mes fuites ; false = rien à reprendre (question normale à la place).
+  function newLeakQuestion(ids, kinds) {
+    const ask = (it) => {
+      const s = leakSituation(it, ids);
+      return !!s && setQuestion(it.kind, s.hero, s.villain, s.byProfile, it.profile, it.hand);
+    };
+    // 1. Erreur de la série dont le tour est revenu.
+    const qi = leakQueue.findIndex((x) => x.at <= drillStats.total);
+    if (qi >= 0 && ask(leakQueue.splice(qi, 1)[0].item)) return true;
+    // 2. Fuite due, pas encore posée dans la série (les plus ratées plus souvent).
+    if (Math.random() < LEAK_SHARE) {
+      const due = playableLeaks(ids, kinds, leakCache).filter((it) => it.due && !leakAsked.has(it.key));
+      while (due.length) {
+        const it = weightedPick(due, (x) => 1 + Math.min(4, x.ko));
+        leakAsked.add(it.key);
+        if (ask(it)) return true;
+        due.splice(due.indexOf(it), 1);
+      }
+    }
+    // 3. Un des 8 spots les plus faibles, main tirée comme d'habitude (mains border).
+    const weak = weakCache.filter((s) => kinds.includes(s.kind) && (!ids || ids.includes(s.profile)) && leakSituation(s, ids)).slice(0, 8);
+    if (!weak.length) return false;
+    const w = weightedPick(weak, (s) => 1.05 - s.score);
+    const s = leakSituation(w, ids);
+    return setQuestion(w.kind, s.hero, s.villain, s.byProfile, w.profile, null);
+  }
+
+  // Erreur pendant Mes fuites : la main revient quelques questions plus loin.
+  function requeueLeak(q) {
+    const key = [q.kind, q.hero, q.villain || '', q.profile, q.hand].join('|');
+    if (leakQueue.some((x) => x.item.key === key)) return;
+    const [lo, hi] = LEAK_REQUEUE;
+    leakQueue.push({
+      at: drillStats.total + lo + Math.floor(Math.random() * (hi - lo + 1)),
+      item: { key, kind: q.kind, hero: q.hero, villain: q.villain || null, profile: q.profile, hand: q.hand },
+    });
   }
 
   // Ajoute la fréquence du fold (le reste) aux fréquences des réponses proposées.
@@ -307,6 +462,9 @@
 
   function renderDrillCards() {
     if (!drillQuestion) return;
+    const rngEl = $('#drill-rng');
+    rngEl.hidden = drillQuestion.rng == null;
+    if (drillQuestion.rng != null) rngEl.innerHTML = '<small>RNG</small><b>' + drillQuestion.rng + '</b>';
     drillCards(drillQuestion.hand).forEach((c, i) => {
       const el = $('#drill-card-' + (i + 1));
       el.textContent = c.r + c.suit.s;
@@ -322,7 +480,9 @@
   // Verdict d'une réponse selon la fréquence de la main pour cette réponse : 100 % = juste (vert),
   // fréquence mixte (ex. combo à 50 %) = juste aussi mais en jaune, 0 % = erreur (rouge).
   const MIX_EPS = 0.001;
+  // Option RNG : seule la réponse désignée par le RNG est juste (verte), même sur une main mixte.
   const drillVerdict = (q, action) => {
+    if (q.rng != null) return action === q.rngAnswer ? 'ok' : 'ko';
     const f = q.freqs[action] || 0;
     return f >= 1 - MIX_EPS ? 'ok' : f > MIX_EPS ? 'mix' : 'ko';
   };
@@ -333,6 +493,7 @@
     const verdict = drillVerdict(q, action);
     const ok = verdict !== 'ko';
     recordDrillAnswer(q, action);
+    if (!ok && state.drill === 'leaks') requeueLeak(q);
     drillStats.total++;
     if (ok) drillStats.correct++;
     drillSession.push({ q, action, verdict });
@@ -345,15 +506,20 @@
     // Ex. « 50% fold | 50% raise 2,5 ».
     const mixText = played.map((a) => Math.round(q.freqs[a] * 100) + '% ' + answerText(a, q).toLowerCase()).join(' | ');
     const feedback = $('#drill-feedback');
-    feedback.textContent = verdict === 'ok' ? 'Correct !'
+    // Avec le RNG, sur une main mixte, seule la réponse du RNG est attendue.
+    const rngMixed = q.rng != null && played.length > 1;
+    const rngText = rngMixed ? 'RNG ' + q.rng + ' → ' + answerText(q.rngAnswer, q).toLowerCase() : '';
+    feedback.textContent = rngMixed ? (verdict === 'ok' ? 'Correct ! ' : 'Perdu — ') + rngText + ' (' + mixText + ')'
+      : verdict === 'ok' ? 'Correct !'
       : verdict === 'mix' ? 'Main mixte : ' + mixText
       : played.length > 1 ? 'Perdu — main mixte : ' + mixText
       : 'Perdu — la bonne réponse était ' + answerText(played[0], q).toLowerCase() + '.';
     feedback.className = 'drill-feedback ' + { ok: 'correct', mix: 'mixed', ko: 'wrong' }[verdict];
+    const expected = q.rng != null ? [q.rngAnswer] : played;
     document.querySelectorAll('.drill-btn').forEach((b) => {
       b.disabled = true;
       b.classList.toggle('given', b.dataset.answer === action);
-      b.classList.toggle('expected', played.includes(b.dataset.answer));
+      b.classList.toggle('expected', expected.includes(b.dataset.answer));
     });
     animateHeroAnswer(action, q);
     $('.panel').classList.add('drill-' + verdict);
@@ -448,6 +614,30 @@
     $('#results-modal').hidden = true;
   }
 
+  // Catégories de mains (fin de série et fenêtre Stats).
+  const RANKS = 'AKQJT98765432';
+  const HAND_CLASSES = [
+    { id: 'premium', label: 'Premiums (QQ+, AK)' },
+    { id: 'pairsMid', label: 'Paires JJ–88' },
+    { id: 'pairsLow', label: 'Petites paires 77–22' },
+    { id: 'axs', label: 'Ax suited' },
+    { id: 'axo', label: 'Ax offsuit' },
+    { id: 'bwys', label: 'Broadways suited' },
+    { id: 'bwyo', label: 'Broadways offsuit' },
+    { id: 'sc', label: 'Suited connectées / 1-gap' },
+    { id: 'weaks', label: 'Autres suited' },
+    { id: 'weako', label: 'Autres offsuit' },
+  ];
+  function handClass(h) {
+    const r1 = RANKS.indexOf(h[0]), r2 = RANKS.indexOf(h[1]);
+    if (h.length === 2) return r1 <= 2 ? 'premium' : r1 <= 6 ? 'pairsMid' : 'pairsLow';
+    const suited = h[2] === 's';
+    if (h[0] === 'A') return h[1] === 'K' ? 'premium' : suited ? 'axs' : 'axo';
+    if (r2 <= 4) return suited ? 'bwys' : 'bwyo';
+    if (suited && r2 - r1 <= 2) return 'sc';
+    return suited ? 'weaks' : 'weako';
+  }
+
   // Couleur d'un score : vert à partir de 90 %, jaune à partir de 75 %, rouge en dessous.
   const scoreColor = (p) => (p >= 90 ? '#3fa96b' : p >= 75 ? '#e3b31b' : '#e0523f');
   const RING_C = 2 * Math.PI * 52; // circonférence de l'anneau (rayon 52 dans un viewBox de 120)
@@ -478,13 +668,24 @@
       k.n++;
       if (verdict !== 'ko') k.ok++;
     });
+    const bars = (rows) => '<div class="res-kinds">' + rows.map(({ label, k }) => {
+      const p = Math.round((k.ok / k.n) * 100);
+      return '<span>' + label + '</span><span class="res-bar"><i style="width:' + p + '%;--c:' + scoreColor(p) + '"></i></span>' +
+        '<span class="res-pct">' + p + '% <small>' + k.ok + '/' + k.n + '</small></span>';
+    }).join('') + '</div>';
     const kinds = Object.keys(byKind).length > 1
-      ? '<h3 class="res-h">Par thème</h3><div class="res-kinds">' + DRILL_MODES.filter((m) => byKind[m.id]).map((m) => {
-        const k = byKind[m.id], p = Math.round((k.ok / k.n) * 100);
-        return '<span>' + m.label + '</span><span class="res-bar"><i style="width:' + p + '%;--c:' + scoreColor(p) + '"></i></span>' +
-          '<span class="res-pct">' + p + '% <small>' + k.ok + '/' + k.n + '</small></span>';
-      }).join('') + '</div>'
+      ? '<h3 class="res-h">Par thème</h3>' + bars(DRILL_MODES.filter((m) => byKind[m.id]).map((m) => ({ label: m.label, k: byKind[m.id] })))
       : '';
+
+    // Score par catégorie de mains (catégories d'au moins 3 mains dans la série).
+    const byClass = {};
+    answers.forEach(({ q, verdict }) => {
+      const k = byClass[handClass(q.hand)] || (byClass[handClass(q.hand)] = { n: 0, ok: 0 });
+      k.n++;
+      if (verdict !== 'ko') k.ok++;
+    });
+    const classRows = HAND_CLASSES.filter((c) => byClass[c.id] && byClass[c.id].n >= 3).map((c) => ({ label: c.label, k: byClass[c.id] }));
+    const classes = classRows.length > 1 ? '<h3 class="res-h">Par catégorie de mains</h3>' + bars(classRows) : '';
 
     // Erreurs dans l'ordre de la série : main, spot, réponse donnée barrée → stratégie de la main.
     const errors = answers.map((a, i) => Object.assign({ i }, a)).filter((a) => a.verdict === 'ko')
@@ -496,12 +697,14 @@
         // Un tap sur la ligne déroule la range du spot juste en dessous (dessinée au premier tap).
         return '<li class="res-err" data-i="' + i + '"><div class="res-row"><span class="res-hand">' + q.hand + '</span>' +
           '<div><div class="res-spot">' + drillSpotLabel(q) + ' ' + profileBadge(q.profile) + '</div>' +
-          '<div class="res-what"><span class="given">' + answerLabel(action, q) + '</span> → ' + strat + '</div></div>' +
+          '<div class="res-what"><span class="given">' + answerLabel(action, q) + '</span> → ' + strat +
+          (q.rng != null && q.answers.filter((x) => (q.freqs[x] || 0) > MIX_EPS).length > 1
+            ? ' · RNG ' + q.rng + ' → ' + answerLabel(q.rngAnswer, q) : '') + '</div></div>' +
           '<span class="res-num">#' + (i + 1) + '</span></div><div class="res-range" hidden></div></li>';
       }).join('');
 
     $('#results-body').innerHTML =
-      '<div class="res-hero">' + ring + stats + '</div>' + kinds +
+      '<div class="res-hero">' + ring + stats + '</div>' + kinds + classes +
       (errors
         ? '<h3 class="res-h">Erreurs</h3><ul class="res-errs">' + errors + '</ul>'
         : '<p class="res-perfect">Aucune erreur, bravo !</p>');
@@ -566,6 +769,19 @@
     if (state.drill) { setDrill(null); return; }
     $('#drill-menu').hidden = !$('#drill-menu').hidden;
     closeDrillSubmenus();
+    if (!$('#drill-menu').hidden) updateLeaksCount();
+  }
+
+  // Nombre de fuites à reprendre maintenant (format en cours), affiché sur l'entrée Mes fuites.
+  function updateLeaksCount() {
+    const n = playableLeaks(null, Object.keys(DRILL_KINDS)).filter((it) => it.due).length;
+    $('#drill-menu .drill-leaks-n').textContent = n ? n : '';
+  }
+
+  function renderRngToggle() {
+    const b = $('#drill-menu .drill-rng-toggle');
+    b.textContent = 'RNG mixtes : ' + (drillRng ? 'oui' : 'non');
+    b.classList.toggle('on', drillRng);
   }
 
   function setDrill(mode, profile = null) {
@@ -588,6 +804,10 @@
       drillStats = { correct: 0, total: 0 };
       drillSession = [];
       drillSessionId = Date.now().toString(36);
+      leakQueue = [];
+      leakAsked = new Set();
+      leakCache = mode === 'leaks' ? leakItems() : [];
+      weakCache = mode === 'leaks' ? weakSpots() : [];
       newDrillQuestion();
     } else {
       drillQuestion = null;
@@ -619,6 +839,10 @@
         item.classList.toggle('open', !wasOpen);
       });
       head.className = 'drill-mode';
+      if (id === 'leaks') {
+        head.title = 'Mains ratées en répétition espacée, puis spots les plus faibles';
+        head.insertAdjacentHTML('beforeend', ' <span class="drill-leaks-n"></span>');
+      }
       const sub = document.createElement('div');
       sub.className = 'drill-sub';
       sub.appendChild(button('Tous profils', () => setDrill(id)));
@@ -631,6 +855,16 @@
       item.append(head, sub);
       menu.appendChild(item);
     });
+    const rng = button('', () => {
+      drillRng = !drillRng;
+      try { localStorage.setItem(DRILL_RNG_KEY, drillRng ? '1' : '0'); } catch (e) { /* stockage indisponible */ }
+      renderRngToggle();
+    });
+    rng.className = 'drill-errors drill-rng-toggle';
+    rng.title = 'Un nombre de 1 à 100 accompagne chaque main : sur une main mixte, seule la réponse qu\'il désigne est juste ' +
+      '(segments de la réponse la plus agressive à la moins agressive, ex. 50 % raise / 50 % fold : 1–50 raise, 51–100 fold)';
+    menu.appendChild(rng);
+    renderRngToggle();
     const last = button('Dernier résultat', openResults);
     last.className = 'drill-errors drill-last';
     last.hidden = true;
@@ -662,7 +896,7 @@
   // La fenêtre Erreurs additionne les deux.
   const DRILL_EVENTS_KEY = 'rpok.drillLog.v2';
   const DRILL_ARCHIVE_KEY = 'rpok.drillLog.v1';
-  const EVENT_FIELDS = ['t', 'sid', 'fmt', 'mode', 'kind', 'hero', 'villain', 'profile', 'hand', 'given', 'freqs', 'dt'];
+  const EVENT_FIELDS = ['t', 'sid', 'fmt', 'mode', 'kind', 'hero', 'villain', 'profile', 'hand', 'given', 'freqs', 'dt', 'rng'];
   // Au-delà (environ 4 Mo), les réponses les plus anciennes passent dans l'archive v1.
   const MAX_EVENTS = 40000;
   const ARCHIVE_CHUNK = 5000;
@@ -681,13 +915,17 @@
   // Réponse de référence = la plus fréquente (à égalité, la première dans l'ordre des boutons).
   const refAnswer = (freqs) => Object.keys(freqs).reduce((a, b) => (freqs[b] > freqs[a] ? b : a));
 
-  // Ajoute une réponse v2 (décodée) au cumul façon v1 : erreur = réponse jouée à 0 %.
+  // Réponse juste : jouée à une fréquence > 0, ou, avec l'option RNG (champ rng), celle du RNG.
+  const eventOk = (e) => (e.rng != null ? e.given === rngAnswer(e.freqs, e.rng) : (e.freqs[e.given] || 0) > MIX_EPS);
+  const eventRef = (e) => (e.rng != null ? rngAnswer(e.freqs, e.rng) : refAnswer(e.freqs));
+
+  // Ajoute une réponse v2 (décodée) au cumul façon v1 (erreur : voir eventOk).
   function addToCumul(log, e) {
     const c = log[eventKey(e)] || (log[eventKey(e)] = { n: 0, w: 0, mix: 0, m: {} });
     c.n++;
-    if ((e.freqs[e.given] || 0) <= MIX_EPS) {
+    if (!eventOk(e)) {
       c.w++;
-      const k = e.given + '>' + refAnswer(e.freqs);
+      const k = e.given + '>' + eventRef(e);
       c.m[k] = (c.m[k] || 0) + 1;
     }
   }
@@ -720,7 +958,7 @@
     const e = {
       t: Math.round(Date.now() / 1000), sid: drillSessionId, fmt: state.format === '9max' ? 9 : 6, mode: state.drill,
       kind: q.kind, hero: q.hero, villain: q.villain || null, profile: q.profile, hand: q.hand, given: action, freqs,
-      dt: Math.min(600, Math.round((Date.now() - q.shownAt) / 100) / 10),
+      dt: Math.min(600, Math.round((Date.now() - q.shownAt) / 100) / 10), rng: q.rng,
     };
     const events = loadEvents();
     events.push(EVENT_FIELDS.map((k) => e[k]));
@@ -905,7 +1143,7 @@
   function bindErrors() {
     $('#errors-close').addEventListener('click', closeErrors);
     $('#errors-modal').addEventListener('click', (e) => { if (e.target.id === 'errors-modal') closeErrors(); });
-    $('#errors-modes').innerHTML = DRILL_MODES.map((m) =>
+    $('#errors-modes').innerHTML = DRILL_MODES.filter((m) => m.id !== 'leaks').map((m) =>
       '<button type="button" data-mode="' + m.id + '">' + m.label + '</button>').join('');
     $('#errors-modes').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-mode]');
@@ -1017,7 +1255,7 @@
     log: { events: () => loadEvents().map(decodeEvent), archive: loadArchive },
     // Pour stats.js : modes et types de question, libellés, couleurs de score, range d'un spot.
     modes: DRILL_MODES, kinds: DRILL_KINDS, MIX_EPS, answerLabel, spotLabel: drillSpotLabel, profileBadge,
-    scoreColor, RING_C, miniRangeHtml, showSpot,
+    scoreColor, RING_C, miniRangeHtml, showSpot, eventOk, HAND_CLASSES, handClass,
     question: () => drillQuestion,
     answered: () => drillAnswered,
     questionVillains: drillQuestionVillains,
