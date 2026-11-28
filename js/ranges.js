@@ -17,7 +17,8 @@
  *
  * Chaque position a une entrée par profil de joueurs à la table (voir CLAUDE.md) :
  *   aggro : vs. aggro       gto : vs. reg (stratégie de base)    lin : vs. reg linéaire
- *   fish  : vs. passif      nit : vs. nit                         supernit : vs. super nit
+ *   fish  : vs. fish / nit  nit : vs. nit                         supernit : vs. super nit
+ * (les opens n'ont plus que aggro, gto et fish : passif et nit y sont fusionnés dans fish)
  * Positions : UTG, UTG1, UTG2 (9-max seulement), puis LJ, HJ, CO, BU, SB, BB (6-max et 9-max).
  * Un profil absent n'est pas proposé dans le menu pour ce spot (la range gto est affichée à la place).
  *
@@ -80,9 +81,10 @@ const SQUEEZE_BU_VS_EARLY = {
 };
 
 window.RANGES = {
-  // Opens repris de MC26+W25.rm (fusion de MC26 et NL25RP, un onglet par profil) : une main
-  // présente dans une seule des deux sources est à 50 %. UTG, UTG1 et UTG2 n'existent qu'en
-  // 9-max ; LJ à SB servent aux deux formats.
+  // Opens repris de MC26+W25.rm (dossiers vs. aggro, vs. reg, vs. fish + nit). LJ à SB : fusion
+  // Kill Tilt × GTO Wizard NL50, une main présente d'un seul côté est à 50 % (gto : base KT vs
+  // mains GTOW d'EV > 0 ; aggro : vs aggro KT vs EV ≥ 0,05 ; fish : vs nit KT vs toute main
+  // ouverte par GTOW, à plus de 25 % en LJ, HJ et CO). UTG, UTG1 et UTG2 n'existent qu'en 9-max ; LJ à SB servent aux deux formats.
   open: {
     UTG: {
       aggro: {
@@ -102,14 +104,6 @@ window.RANGES = {
         },
       },
       fish: {
-        size: 2.5,
-        actions: {
-          raise: '99+, ' +
-                 'A8s+, A5s, KTs+, QJs, ' +
-                 'AJo+, KQo',
-        },
-      },
-      nit: {
         size: 2.5,
         actions: {
           raise: '88+, ' +
@@ -138,14 +132,6 @@ window.RANGES = {
       fish: {
         size: 2.5,
         actions: {
-          raise: '88+, ' +
-                 'A4s+, K9s+, QTs+, JTs, ' +
-                 'AJo+, KQo',
-        },
-      },
-      nit: {
-        size: 2.5,
-        actions: {
           raise: '77+, ' +
                  'A4s+, K5s+, QTs+, JTs, ' +
                  'ATo+, KJo+',
@@ -172,16 +158,8 @@ window.RANGES = {
       fish: {
         size: 2.5,
         actions: {
-          raise: '77+, ' +
-                 'A3s+, K9s+, QTs+, JTs, ' +
-                 'ATo+, KJo+',
-        },
-      },
-      nit: {
-        size: 2.5,
-        actions: {
           raise: '66+, ' +
-                 'A4s+, K5s+, QTs+, JTs, ' +
+                 'A3s+, K5s+, QTs+, JTs, ' +
                  'ATo+, KJo+',
         },
       },
@@ -191,36 +169,27 @@ window.RANGES = {
         size: 2.5,
         actions: {
           raise: '99+, ' +
-                 'A4s+, KTs+, ' +
+                 'A8s+, A5s, KTs+, ' +
                  'AQo+, KQo, ' +
-                 'A3s:0.5, QJs:0.5, QTs:0.5, AJo:0.5, JTs:0.5, 88:0.5',
+                 'A7s:0.5, A6s:0.5, A4s:0.5, A3s:0.5, QJs:0.5, QTs:0.5, AJo:0.5, JTs:0.5, 88:0.5',
         },
       },
       gto: {
         size: 2.5,
         actions: {
           raise: '88+, ' +
-                 'A2s+, K8s+, QTs+, JTs, ' +
+                 'A2s+, K9s+, QTs+, JTs, ' +
                  'ATo+, KQo, ' +
-                 'KJo:0.5, 77:0.5',
+                 'K8s:0.5, 77:0.5',
         },
       },
       fish: {
         size: 2.5,
         actions: {
-          raise: '55+, ' +
-                 'A2s+, K6s+, Q9s+, JTs, ' +
+          raise: '66+, ' +
+                 'A2s+, K5s+, Q9s+, JTs, T9s, 76s, 65s, ' +
                  'ATo+, KTo+, QJo, ' +
-                 'K5s:0.5, K4s:0.5, A9o:0.5, 44:0.5',
-        },
-      },
-      nit: {
-        size: 2.5,
-        actions: {
-          raise: '44+, ' +
-                 'A2s+, K5s+, Q9s+, JTs, T9s, 98s, 87s, 76s, 65s, ' +
-                 'ATo+, KTo+, QJo, ' +
-                 '54s:0.5, 33:0.5',
+                 '98s:0.5, 87s:0.5, 55:0.5, 54s:0.5, 44:0.5',
         },
       },
     },
@@ -231,34 +200,25 @@ window.RANGES = {
           raise: '88+, ' +
                  'A3s+, KTs+, QTs+, JTs, ' +
                  'AJo+, KQo, ' +
-                 'A2s:0.5, KJo:0.5, ATo:0.5, 77:0.5',
+                 'A2s:0.5, 77:0.5',
         },
       },
       gto: {
         size: 2.5,
         actions: {
           raise: '77+, ' +
-                 'A2s+, K5s+, Q9s+, JTs, ' +
-                 'ATo+, KTo+, QJo, ' +
-                 'K4s:0.5, J9s:0.5, T9s:0.5, 66:0.5',
+                 'A2s+, K7s+, Q9s+, JTs, ' +
+                 'ATo+, KJo+, QJo, ' +
+                 'K6s:0.5, K5s:0.5, K4s:0.5, J9s:0.5, KTo:0.5, T9s:0.5, 66:0.5',
         },
       },
       fish: {
         size: 2.5,
         actions: {
-          raise: '44+, ' +
-                 'A2s+, K4s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, 65s, ' +
+          raise: '66+, ' +
+                 'A2s+, K4s+, Q8s+, J9s+, T9s, 76s, 65s, 54s, ' +
                  'A9o+, KTo+, QTo+, ' +
-                 'K3s:0.5, K2s:0.5, Q8s:0.5, Q7s:0.5, Q6s:0.5, Q5s:0.5, J8s:0.5, JTo:0.5, A8o:0.5, A7o:0.5, 33:0.5',
-        },
-      },
-      nit: {
-        size: 2.5,
-        actions: {
-          raise: '33+, ' +
-                 'A2s+, K3s+, Q8s+, J9s+, T9s, 98s, 87s, 76s, 65s, 54s, ' +
-                 'A8o+, KTo+, QTo+, ' +
-                 'K2s:0.5, Q7s:0.5, Q6s:0.5, Q5s:0.5, J8s:0.5, JTo:0.5, T8s:0.5, A7o:0.5, A6o:0.5, A5o:0.5, A4o:0.5, 22:0.5',
+                 'K3s:0.5, 98s:0.5, A8o:0.5, 87s:0.5, A5o:0.5, 55:0.5, 44:0.5, 33:0.5',
         },
       },
     },
@@ -268,35 +228,26 @@ window.RANGES = {
         actions: {
           raise: '66+, ' +
                  'A2s+, KTs+, QTs+, JTs, ' +
-                 'ATo+, KTo+, QJo, ' +
-                 'K9s:0.5',
+                 'ATo+, KJo+, QJo, ' +
+                 'K9s:0.5, K8s:0.5, Q9s:0.5, J9s:0.5, KTo:0.5, T9s:0.5',
         },
       },
       gto: {
         size: 2.5,
         actions: {
           raise: '55+, ' +
-                 'A2s+, K3s+, Q8s+, J8s+, T9s, ' +
-                 'A8o+, KTo+, QTo+, JTo, ' +
-                 'T8s:0.5, 98s:0.5',
+                 'A2s+, K3s+, Q8s+, J8s+, T8s+, 98s, ' +
+                 'A9o+, KTo+, QTo+, JTo, ' +
+                 'Q7s:0.5, Q6s:0.5, A8o:0.5',
         },
       },
       fish: {
         size: 2.5,
         actions: {
           raise: '22+, ' +
-                 'A2s+, K2s+, Q8s+, J8s+, T8s+, 98s, 87s, 76s, 65s, 54s, ' +
-                 'A7o+, K9o+, QTo+, JTo, ' +
-                 'Q7s:0.5, Q6s:0.5, Q5s:0.5, Q4s:0.5, J7s:0.5, J6s:0.5, J5s:0.5, T7s:0.5, 97s:0.5, 86s:0.5, A6o:0.5, A5o:0.5, A4o:0.5, A3o:0.5',
-        },
-      },
-      nit: {
-        size: 2.5,
-        actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q6s+, J7s+, T7s+, 97s+, 87s, 76s, 65s, 54s, ' +
-                 'A5o+, K9o+, QTo+, JTo, ' +
-                 'Q5s:0.5, Q4s:0.5, J6s:0.5, J5s:0.5, 86s:0.5, A4o:0.5, A3o:0.5',
+                 'A2s+, K2s+, Q6s+, J7s+, T8s+, 97s+, 87s, 76s, 65s, 54s, ' +
+                 'A7o+, A5o, K9o+, QTo+, JTo, ' +
+                 'Q5s:0.5, T7s:0.5, A6o:0.5',
         },
       },
     },
@@ -305,45 +256,27 @@ window.RANGES = {
         size: 2.5,
         actions: {
           raise: '44+, ' +
-                 'A2s+, K8s+, Q9s+, J9s+, T9s, 98s, ' +
+                 'A2s+, K8s+, Q9s+, J9s+, T9s, 98s, 87s, ' +
                  'A9o+, KTo+, QTo+, JTo, ' +
-                 'K7s:0.5, K6s:0.5, K5s:0.5, K4s:0.5, Q8s:0.5, J8s:0.5, T8s:0.5, A8o:0.5, 87s:0.5, A7o:0.5, 76s:0.5, 65s:0.5, 33:0.5, 22:0.25',
+                 'K7s:0.5, K6s:0.5, K5s:0.5, K4s:0.5, K3s:0.5, K2s:0.5, Q8s:0.5, Q7s:0.5, Q6s:0.5, J8s:0.5, T8s:0.5, T7s:0.5, 97s:0.5, A8o:0.5, 76s:0.5, 65s:0.5, 33:0.5, 22:0.5',
         },
       },
       gto: {
         size: 2.5,
         actions: {
           raise: '33+, ' +
-                 'A2s+, K2s+, Q4s+, J5s+, T6s+, 97s+, 87s, 76s, 65s, ' +
-                 'A3o+, K9o+, Q9o+, J9o+, T9o, ' +
-                 'Q3s:0.5, Q2s:0.5, 96s:0.5, K8o:0.5, 86s:0.5, 75s:0.5, 64s:0.5, 54s:0.5, 22:0.5',
+                 'A2s+, K2s+, Q3s+, J5s+, T6s+, 96s+, 86s+, 75s+, 65s, ' +
+                 'A4o+, K9o+, Q9o+, J9o+, T9o, ' +
+                 'Q2s:0.5, K8o:0.5, 54s:0.5, A3o:0.5, 22:0.5',
         },
       },
       fish: {
         size: 2.5,
         actions: {
           raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J2s+, T3s+, 95s+, 85s+, 74s+, 64s+, 53s+, 43s, ' +
-                 'A2o+, K4o+, Q7o+, J7o+, T7o+, 97o+, 87o, ' +
-                 'T2s:0.5, Q6o:0.5, 76o:0.5, Q5o:0.5, K3o:0.5',
-        },
-      },
-      nit: {
-        size: 2.5,
-        actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J2s+, T3s+, 95s+, 85s+, 74s+, 64s+, 53s+, 43s, ' +
-                 'A2o+, K3o+, Q6o+, J7o+, T7o+, 97o+, 87o, ' +
-                 'T2s:0.5, 76o:0.5, Q5o:0.5, 65o:0.5, K2o:0.5',
-        },
-      },
-      supernit: {
-        size: 2.5,
-        actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J2s+, T2s+, 92s+, 82s+, 73s+, 62s+, 52s+, 42s+, 32s, ' +
-                 'A2o+, K2o+, Q2o+, J6o+, T6o+, 96o+, 86o+, 76o, 65o, ' +
-                 '72s:0.5, J5o:0.5, T5o:0.5, 85o:0.5, 75o:0.5, J4o:0.5, T4o:0.5, 64o:0.5, 54o:0.5, J3o:0.5',
+                 'A2s+, K2s+, Q2s+, J4s+, T5s+, 96s+, 85s+, 75s+, 65s, 54s, ' +
+                 'A3o+, K7o+, Q8o+, J8o+, T8o+, 98o, ' +
+                 'J3s:0.5, J2s:0.5, T4s:0.5, T3s:0.5, 95s:0.5, Q7o:0.5, J7o:0.5, T7o:0.5, 97o:0.5, 87o:0.5, 74s:0.5, K6o:0.5, Q6o:0.5, 76o:0.5, 64s:0.5, K5o:0.5, 65o:0.5, 53s:0.5, K4o:0.5, 43s:0.5, K3o:0.5, A2o:0.5, K2o:0.5',
         },
       },
     },
@@ -351,10 +284,10 @@ window.RANGES = {
       aggro: {
         size: 3,
         actions: {
-          raise: '33+, ' +
+          raise: '22+, ' +
                  'A2s+, K8s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, 65s, ' +
                  'A9o+, KTo+, QTo+, JTo, ' +
-                 'K7s:0.5, K6s:0.5, K5s:0.5, K4s:0.5, K3s:0.5, K2s:0.5, Q8s:0.5, Q7s:0.5, Q6s:0.5, Q5s:0.5, Q4s:0.5, J8s:0.5, J7s:0.5, T8s:0.5, T7s:0.5, K9o:0.5, 97s:0.5, A8o:0.5, 86s:0.5, A7o:0.5, A6o:0.5, A5o:0.5, 22:0.5',
+                 'K7s:0.5, K6s:0.5, K5s:0.5, K4s:0.5, K3s:0.5, K2s:0.5, Q8s:0.5, Q7s:0.5, Q6s:0.5, Q5s:0.5, J8s:0.5, J7s:0.5, T8s:0.5, T7s:0.5, K9o:0.5, 97s:0.5, A8o:0.5, 86s:0.5, A7o:0.5, A5o:0.5',
         },
       },
       gto: {
@@ -362,35 +295,17 @@ window.RANGES = {
         actions: {
           raise: '22+, ' +
                  'A2s+, K2s+, Q2s+, J5s+, T6s+, 96s+, 86s+, 75s+, 64s+, 54s, ' +
-                 'A3o+, K8o+, Q9o+, J9o+, T9o, ' +
-                 'J4s:0.5, 85s:0.5',
+                 'A3o+, K9o+, Q9o+, J9o+, T9o, ' +
+                 'K8o:0.5, 85s:0.5',
         },
       },
       fish: {
         size: 3,
         actions: {
           raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J2s+, T3s+, 94s+, 84s+, 74s+, 64s+, 54s, ' +
-                 'A2o+, K4o+, Q7o+, J7o+, T7o+, 97o+, 87o, 76o, ' +
-                 'T2s:0.5, Q6o:0.5, 86o:0.5, 63s:0.5, 65o:0.5, 53s:0.5, 43s:0.5',
-        },
-      },
-      nit: {
-        size: 3,
-        actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J2s+, T2s+, 94s+, 84s+, 74s+, 64s+, 53s+, 43s, ' +
-                 'A2o+, K4o+, Q6o+, J7o+, T7o+, 97o+, 86o+, 76o, 65o, ' +
-                 '63s:0.5, 75o:0.5, 54o:0.5, K3o:0.5, K2o:0.5',
-        },
-      },
-      supernit: {
-        size: 3,
-        actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J2s+, T2s+, 92s+, 82s+, 73s+, 62s+, 52s+, 42s+, 32s, ' +
-                 'A2o+, K2o+, Q3o+, J4o+, T6o+, 96o+, 86o+, 75o+, 65o, 54o, ' +
-                 '72s:0.5, 85o:0.5, 64o:0.5, J3o:0.5, Q2o:0.5, J2o:0.5',
+                 'A2s+, K2s+, Q2s+, J3s+, T5s+, 95s+, 85s+, 74s+, 64s+, 53s+, ' +
+                 'A2o+, K7o+, Q8o+, J8o+, T8o+, 98o, 87o, ' +
+                 'J2s:0.5, T4s:0.5, T3s:0.5, T2s:0.5, 94s:0.5, 84s:0.5, Q7o:0.5, J7o:0.5, T7o:0.5, 97o:0.5, K6o:0.5, Q6o:0.5, 86o:0.5, 76o:0.5, K5o:0.5, 75o:0.5, 65o:0.5, K4o:0.5, 54o:0.5, 43s:0.5, K3o:0.5, K2o:0.5',
         },
       },
     },
@@ -402,25 +317,19 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AJs+, AQo+, KJs+,',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': 'TT+, A9s+, AQo+, KTs+, A5s, A4s, KQo',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': 'JJ+, AQo+, KJs+, AJs+, A8s-A6s',
+            '3bet': 'JJ+, AJs+, KJs+, AKo, AQo:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AJs+, AQo+, KJs+,',
+            '3bet': 'JJ+, AJs+, KQs, AKo, KJs:0.5, AQo:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': 'TT+, ATs+, A5s-A4s, KTs+, AQo+, A9s:0.5, A8s:0.5, A7s:0.5, A6s:0.5, KQo:0.5, QJs:0.5',
           },
         },
       },
@@ -430,25 +339,19 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AJs+, AQo+, KJs+, A5s',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': '99+, A8s+, AQo+, KTs+, QJs, A5s, A4s, KQo',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': 'JJ+, AQo+, KJs+, AJs+, A8s-A5s',
+            '3bet': 'JJ+, AJs+, KJs+, AKo, A5s:0.5, AQo:0.5, QJs:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AJs+, AQo+, KJs+, A5s',
+            '3bet': 'JJ+, AJs+, KJs+, AKo, A5s:0.5, AQo:0.5, QJs:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': 'TT+, ATs+, A5s-A4s, KTs+, QJs, AQo+, KQo, A9s:0.5, A8s:0.5, A7s:0.5, A6s:0.5, 99:0.5',
           },
         },
       },
@@ -456,25 +359,19 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': 'TT+, ATs+, AQo+, KJs+, QJs, KQo, A5s',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': '99+, A9s+, AJo+, KTs+, QJs, A5s, A4s, KQo',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': 'TT+, ATs+, AQo+, KJs+, KQo, QJs, A8s-A5s',
+            '3bet': 'TT+, ATs+, KJs+, QJs, AQo+, KTs:0.5, KQo:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': 'TT+, ATs+, AQo+, KJs+, QJs, KQo, A5s',
+            '3bet': 'TT+, AJs+, KJs+, QJs, AKo, ATs:0.5, AQo:0.5, KQo:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': '99+, A8s+, A5s-A4s, KTs+, QJs, AJo+, KQo, A7s:0.5, A6s:0.5, A3s:0.5, QTs:0.5',
           },
         },
       },
@@ -484,28 +381,22 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': 'QQ+, AQs+, AQo+, KQo, JJ:0.5, TT:0.5, A5s, A4s',
-            call:   'JJ-88, AJs, ATs, KQs, KJs, KTs, QJs, JTs',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': '88+, A9s+, A8s, A5s, A4s, AQo+, KQo, KTs+, QJs, JTs',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': 'QQ+, AQs+, AQo+, KQo, A8s-A3s',
-            call:   'JJ-88, AJs, ATs, KQs, KJs, KTs, QJs, JTs',
+            '3bet': 'QQ+, AQs+, A4s, AKo, A5s:0.5, AQo:0.5, KQo:0.5, QTs:0.5, JJ:0.5, TT:0.5',
+            call:   'AJs, KJs+, QJs, ATs:0.5, KTs:0.5, JJ:0.5, JTs:0.5, TT:0.5, 99:0.5, 88:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': 'QQ+, AQs+, AQo+, KQo, JJ:0.5, TT:0.5, A5s, A4s',
-            call:   'JJ-88, AJs, ATs, KQs, KJs, KTs, QJs, JTs',
+            '3bet': 'QQ+, AQs+, AKo, A5s:0.5, A4s:0.5, AQo:0.5, KQo:0.5, QTs:0.5, JJ:0.5, TT:0.25',
+            call:   'AJs, KJs+, QJs, ATs:0.5, KTs:0.5, JJ:0.5, JTs:0.5, TT:0.25, 99:0.5, 88:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': 'QQ+, ATs+, A5s-A4s, KTs+, QTs+, AQo+, KQo, A9s:0.5, A8s:0.5, A7s:0.5, A6s:0.5, A3s:0.5, JJ:0.5, JTs:0.5, TT:0.5, 99:0.5, 88:0.5',
+            call:   'JJ:0.5, TT:0.5',
           },
         },
       },
@@ -513,28 +404,21 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': 'QQ+, AQs+, AQo+, KQo, A5s, A4s, JJ, TT:0.5',
-            call:   'JJ-88, AJs, ATs, KQs, KJs, KTs, QJs, JTs',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': 'QQ+, AQs+, AQo+, KQo, AJo, A9s, A8s, QTs, A5s, A4s, K9s, JJ-88, AJs, ATs, KQs, KJs, KTs, QJs, JTs',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': 'QQ+, AQs+, AQo+, KQo, A8s-A3s',
-            call:   'JJ-88, AJs, ATs, KQs, KJs, KTs, QJs, JTs',
+            '3bet': 'QQ+, AQs+, A4s, AQo+, A5s:0.5, KQo:0.5, QTs:0.5',
+            call:   'JJ-TT, AJs-ATs, KTs+, QJs, JTs:0.5, 99:0.5, 88:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': 'QQ+, AJs+, AQo+, KQs, KQo, A9s, A5s, A4s, JJ, TT:0.5',
-            call:   'JJ-88, AJs, ATs, KQs, KJs, KTs, QJs, JTs',
+            '3bet': 'QQ+, AJs+, KQs, AQo+, A9s:0.5, A5s:0.5, A4s:0.5, KQo:0.5',
+            call:   'JJ-TT, ATs, KJs, QJs, KTs:0.5, JTs:0.5, 99:0.5, 88:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': '88+, A7s+, A5s-A3s, KTs+, QTs+, JTs, AJo+, KQo, A6s:0.5, K9s:0.5',
           },
         },
       },
@@ -543,32 +427,25 @@ window.RANGES = {
           size: 10,
           actions: {
             '5bet': 'QQ+, AKs, AKo, JJ:0.5',
-            '3bet': 'TT+, AQs+, A9s, A8s, K9s, AJo+, KQo',
-            call:   'AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs, 99-66',
+            '3bet': 'TT, AQs, A9s, AQo, KQo, A8s:0.5, A5s:0.5, A4s:0.5, K9s:0.5, AJo:0.5, JJ:0.5',
+            call:   '99, AJs-ATs, KTs+, QTs+, JTs, 88:0.5, 77:0.5, 66:0.5',
+          },
+        },
+        aggro: {
+          size: 10,
+          call4bet: 'AA, JJ-99, AQs-AJs, KQs',
+          actions: {
+            '5bet': 'QQ+, AKs, AKo, JJ:0.5',
+            '3bet': 'TT, AQs, AQo, A9s:0.5, A8s:0.5, K9s:0.5, KQo:0.5, AJo:0.5, JJ:0.5',
+            call:   '99, AJs-ATs, KTs+, QTs+, JTs, 88:0.5, 77:0.5, 66:0.5',
           },
         },
         fish: {
           size: 10,
           actions: {
-            '5bet': 'QQ+, AKs, AKo, JJ',
-            '3bet': 'TT+, AQs+, A9s, A8s, K9s, AJo+, KQo, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs, 99-77, K8s, Q9s, J9s, T9s, KJo, QJo, ATo, KTo, A7s-A4s',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '5bet': 'QQ+, AKs, AKo',
-            '3bet': 'JJ+, AKs, AJo+, KQo, A7s-A2s, 76s, 65s, 54s',
-            call:   'AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs, TT-66',
-          },
-        },
-        aggro: {
-          size: 10,
-          call4bet: 'AA, AQs, AJs, KQs, JJ-99',
-          actions: {
             '5bet': 'QQ+, AKs, AKo, JJ:0.5',
-            '3bet': '99+, AQs+, A9s, A8s, K9s, AJo+, KQo, KQs, AJs',
-            call:   'ATs, KJs, KTs, QJs, QTs, JTs, 88-66',
+            '3bet': 'TT-77, AQs-A3s, K9s+, QTs+, JTs, AQo-AJo, KJo+, A2s:0.5, K8s:0.5, K6s:0.5, Q9s:0.5, QJo:0.5, JJ:0.5, J9s:0.5, ATo:0.5, KTo:0.5, T9s:0.5, 76s:0.5, 65s:0.5, 54s:0.5',
+            call:   '66',
           },
         },
       },
@@ -578,29 +455,22 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AQs+, AKo, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': 'JJ+, AQs+, AQo+, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': 'JJ+, AQs+, AKo, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, AQo, A5s',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
+            '3bet': 'JJ+, AQs+, KQs, AKo, AJs:0.5, ATs:0.25, KJs:0.5, KTs:0.25, QJs:0.5, TT:0.25',
+            call:   'AJs:0.5, ATs:0.25, KJs:0.5, KTs:0.25, QJs:0.5, TT:0.25, 99:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AQs+, AKo, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
+            '3bet': 'JJ+, AQs+, KQs, AKo, AJs:0.5, ATs:0.25, KJs:0.5, KTs:0.25, QJs:0.5, TT:0.25',
+            call:   'AJs:0.5, ATs:0.25, KJs:0.5, KTs:0.25, QJs:0.5, TT:0.25, 99:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': 'JJ+, AQs+, A5s, KQs, AKo, AJs:0.5, ATs:0.5, A4s:0.5, KJs:0.5, KTs:0.5, AQo:0.5, QJs:0.5, QTs:0.5, TT:0.5',
+            call:   'AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, TT:0.5, 99:0.5',
           },
         },
       },
@@ -608,29 +478,22 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AQs+, AKo, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': 'JJ+, AQs+, AQo+, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': 'JJ+, AQs+, AKo, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, AQo, A5s, KQo',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
+            '3bet': 'JJ+, AQs+, KQs, AKo, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.25, AQo:0.5, QJs:0.5, TT:0.5',
+            call:   'AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.25, QJs:0.5, TT:0.5, 99:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': 'JJ+, AQs+, AKo, KQs, TT:0.5, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'TT, 99, AJs, ATs, KJs, KTs, QJs',
+            '3bet': 'JJ+, AQs+, KQs, AKo, AJs:0.5, ATs:0.25, KJs:0.5, KTs:0.25, AQo:0.5, QJs:0.5, TT:0.5',
+            call:   'AJs:0.5, ATs:0.25, KJs:0.5, KTs:0.25, QJs:0.5, TT:0.5, 99:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': 'JJ+, AQs+, A5s, KQs, AQo+, KQo, AJs:0.5, ATs:0.5, A4s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, TT:0.5',
+            call:   '99, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, TT:0.5',
           },
         },
       },
@@ -638,29 +501,22 @@ window.RANGES = {
         gto: {
           size: 10,
           actions: {
-            '3bet': '99+, AQs+, KQs, AQo+, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'AJs, ATs, KJs, KTs, QJs, QTs, JTs, 88',
-          },
-        },
-        fish: {
-          size: 10,
-          actions: {
-            '3bet': '99+, AQs+, KQs, AQo+, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, KQo, AJo',
-            call:   'AJs, ATs, KJs, KTs, QJs, QTs, JTs, 88',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '3bet': '99+, AQs+, KQs, AQo+, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, KQo, AJo, A9s, A5s',
-            call:   'AJs, ATs, KJs, KTs, QJs, QTs, JTs, 88',
+            '3bet': 'TT+, AQs+, KQs, AQo+, AJs:0.5, ATs:0.5, A5s:0.5, KJs:0.5, KTs:0.5, KQo:0.5, QJs:0.5, 99:0.5',
+            call:   'QTs, JTs, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, 88:0.5',
           },
         },
         aggro: {
           size: 10,
           actions: {
-            '3bet': '99+, AQs+, KQs, AQo+, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
-            call:   'AJs, ATs, KJs, KTs, QJs, QTs, JTs, 88',
+            '3bet': 'TT+, AQs+, KQs, AQo+, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, 99:0.5',
+            call:   'QTs, JTs, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, 88:0.5',
+          },
+        },
+        fish: {
+          size: 10,
+          actions: {
+            '3bet': '99+, AQs+, A9s, A5s, KQs, AJo+, KQo, AJs:0.5, ATs:0.5, A4s:0.5, KJs:0.5, KTs:0.5, K9s:0.5, QJs:0.5, KJo:0.5',
+            call:   '88, QTs, JTs, AJs:0.5, ATs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
           },
         },
       },
@@ -669,32 +525,25 @@ window.RANGES = {
           size: 10,
           actions: {
             '5bet': 'JJ+, AKs, AKo',
-            '3bet': 'TT+, AQs+, AJs, A8s, A7s, A5s, A4s, KQs, AJo+, KJo+, ATs:0.5, A9s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, 99-88:0.5',
-            call:   'ATs, A9s, KJs, KTs, QJs, QTs, JTs, 99-66',
+            '3bet': 'TT, AQs-AJs, A8s, A5s-A4s, KQs, AQo-AJo, KQo, ATs:0.5, A9s:0.5, A7s:0.5, KJs:0.5, KTs:0.5, K9s:0.5, QJs:0.5, QTs:0.5, KJo:0.5, JTs:0.5, T9s:0.5, 99:0.5, 88:0.5',
+            call:   'ATs:0.5, A9s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, 99:0.5, 88:0.5, 77:0.5, 66:0.5',
+          },
+        },
+        aggro: {
+          size: 10,
+          call4bet: 'AA, TT-99, AQs-AJs, KQs',
+          actions: {
+            '5bet': 'JJ+, AKs, AKo',
+            '3bet': 'TT, AQs-AJs, A5s, KQs, AQo-AJo, KQo, ATs:0.5, A9s:0.5, A8s:0.5, A7s:0.5, A4s:0.5, KJs:0.5, KTs:0.5, K9s:0.5, QJs:0.5, QTs:0.5, KJo:0.5, JTs:0.5, ATo:0.5, 99:0.5, 88:0.5',
+            call:   'ATs:0.5, A9s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, 99:0.5, 88:0.5, 77:0.5, 66:0.5',
           },
         },
         fish: {
           size: 10,
           actions: {
             '5bet': 'JJ+, AKs, AKo',
-            '3bet': 'TT+, AQs+, AJs, A8s, A7s, A5s, A4s, KQs, AJo+, KJo+, ATs, A9s, KJs, KTs, QJs, QTs, JTs, 99-66, Q9s, J9s, T9s, ATo, K9s',
-          },
-        },
-        nit: {
-          size: 10,
-          actions: {
-            '5bet': 'JJ+, AKs, AKo',
-            '3bet': 'TT+, AQs+, AJs, A8s, A7s, A5s, A4s, KQs, AJo+, KJo+, ATs:0.5, A9s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, 99-88:0.5, A6s, A3s, A2s, K9s, K8s, 65s, ATo, QJo, KTo',
-            call:   'ATs, A9s, KJs, KTs, QJs, QTs, JTs, 99-66',
-          },
-        },
-        aggro: {
-          size: 10,
-          call4bet: 'AA, AQs, AJs, KQs, TT-99',
-          actions: {
-            '5bet': 'JJ+, AKs, AKo',
-            '3bet': 'TT+, AQs+, AJs, A8s, A7s, A5s, A4s, KQs, AJo+, KJo+, ATs:0.5, A9s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, 99-88:0.5, K9s, ATo',
-            call:   'ATs, A9s, KJs, KTs, QJs, QTs, JTs, 99-66',
+            '3bet': 'TT, 77, AQs-AJs, A8s-A7s, A5s-A3s, KQs, K9s, Q9s, J9s, T9s, 65s, AQo-ATo, KTo+, ATs:0.5, A9s:0.5, A6s:0.5, A2s:0.5, KJs:0.5, KTs:0.5, K8s:0.5, QJs:0.5, QTs:0.5, QJo:0.5, JTs:0.5, T8s:0.5, 99:0.5, 88:0.5, 87s:0.5, 76s:0.5',
+            call:   '66, ATs:0.5, A9s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, 99:0.5, 88:0.5',
           },
         },
       },
@@ -704,22 +553,22 @@ window.RANGES = {
         gto: {
           size: 12,
           actions: {
-            '3bet': 'KK+, AKs, A4s-A2s, K7s-K6s, Q9s, 65s, QQ:0.5, AQs:0.5, AKo:0.5',
-            call:   'QQ-22, AQs-A5s, K8s+, QTs+, J9s+, T8s+, 97s+, 86s+, 75s+, 64s, 54s, AJo+, KQo',
+            '3bet': 'KK+, AKs, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, AKo:0.5, KQs:0.5, K7s:0.25, K6s:0.25, QQ:0.5, QJs:0.5, Q9s:0.5, 65s:0.5',
+            call:   'JJ-22, AJs-A5s, KJs-K9s, QTs, J9s+, T8s+, 97s+, 86s+, 75s+, 64s, 54s, AQo-AJo, KQo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, AKo:0.5, KQs:0.5, K8s:0.5, K7s:0.25, K6s:0.25, QQ:0.5, QJs:0.5, Q9s:0.5, 65s:0.5, 53s:0.5, 43s:0.5',
           },
         },
         aggro: {
           size: 12,
           actions: {
-            '3bet': 'QQ+, AKs, A4s-A2s, K7s-K6s, Q9s, 65s, AKo, AQs:0.5',
-            call:   'JJ-22, AQs-A5s, K9s+, QTs+, J9s+, T9s, 98s, 87s, 76s, 54s, AQo-AJo, KQo',
+            '3bet': 'QQ+, AKs, AKo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K7s:0.25, K6s:0.25, QJs:0.5, Q9s:0.5, 65s:0.5',
+            call:   'JJ-22, AJs-A5s, KJs-K9s, QTs, J9s+, T9s, 98s, 87s, 76s, 54s, AQo-AJo, KQo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K7s:0.25, K6s:0.25, QJs:0.5, Q9s:0.5, T8s:0.5, 97s:0.5, 86s:0.5, 75s:0.5, 65s:0.5, 64s:0.5, 53s:0.5, 43s:0.5',
           },
         },
         fish: {
           size: 12,
           actions: {
-            '3bet': 'KK+, AKs, A4s-A2s, K7s-K6s, Q9s, 65s, QQ-JJ:0.5, AQs:0.5, AQo+:0.5',
-            call:   'QQ-22, AQs-A5s, K8s+, K5s-K4s, QTs+, Q8s, J8s+, T8s+, 97s+, 86s+, 75s+, 64s, 53s+, 43s, ATo+, KJo+',
+            '3bet': 'KK+, AKs, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, AKo:0.5, KQs:0.5, K7s:0.5, K6s:0.5, AQo:0.5, QQ:0.5, QJs:0.5, Q9s:0.5, JJ:0.5, 65s:0.5',
+            call:   'TT-22, AJs-A5s, KJs-K8s, K5s-K4s, QTs, Q8s, J8s+, T8s+, 97s+, 86s+, 75s+, 64s, 53s+, 43s, AJo, KQo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, AKo:0.5, KQs:0.5, K7s:0.5, K6s:0.5, AQo:0.5, QQ:0.5, QJs:0.5, Q9s:0.5, KJo:0.5, JJ:0.5, ATo:0.5, T7s:0.5, 96s:0.5, 85s:0.5, 65s:0.5, 42s:0.5',
           },
         },
       },
@@ -727,22 +576,22 @@ window.RANGES = {
         gto: {
           size: 12,
           actions: {
-            '3bet': 'QQ+, AKs, A4s-A2s, K6s-K5s, Q8s, 65s, AKo, JJ:0.5, AQs:0.5, KQo:0.5',
-            call:   'JJ-22, AQs-A5s, K7s+, Q9s+, J8s+, T8s+, 97s+, 86s+, 75s+, 64s, 54s, AQo-ATo, KJo+',
+            '3bet': 'QQ+, AKs, AKo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K6s:0.5, K5s:0.5, KQo:0.5, QJs:0.5, QTs:0.5, Q8s:0.5, JJ:0.5, 65s:0.5',
+            call:   'TT-22, AJs-A5s, KJs-K7s, Q9s, J8s+, T8s+, 97s+, 86s+, 75s+, 64s, 54s, AQo-ATo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K6s:0.5, K5s:0.5, K4s:0.5, KQo:0.5, QJs:0.5, QTs:0.5, Q8s:0.5, KJo:0.5, JJ:0.5, 96s:0.5, 65s:0.5, 53s:0.5, 43s:0.5',
           },
         },
         aggro: {
           size: 12,
           actions: {
-            '3bet': 'QQ+, AKs, A4s-A2s, K6s-K5s, Q8s, 65s, AKo, JJ:0.5, AQs:0.5, KQo:0.5',
-            call:   'JJ-22, AQs-A5s, K9s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, 54s, AQo-AJo, KQo',
+            '3bet': 'QQ+, AKs, AKo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K6s:0.5, K5s:0.25, KQo:0.5, QJs:0.5, QTs:0.5, Q8s:0.25, JJ:0.5, 65s:0.5',
+            call:   'TT-22, AJs-A5s, KJs-K9s, Q9s, J9s+, T9s, 98s, 87s, 76s, 54s, AQo-AJo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K8s:0.5, K7s:0.5, K6s:0.5, K5s:0.25, KQo:0.5, QJs:0.5, QTs:0.5, Q8s:0.25, JJ:0.5, T8s:0.5, 97s:0.5, 86s:0.5, 75s:0.5, 65s:0.5, 64s:0.5, 53s:0.5, 43s:0.5',
           },
         },
         fish: {
           size: 12,
           actions: {
-            '3bet': 'QQ+, AKs, A4s-A2s, K6s-K5s, Q8s, 65s, AKo, JJ:0.5, AQs:0.5, AQo:0.5, KQo:0.5',
-            call:   'JJ-22, AQs-A5s, K7s+, K4s-K3s, Q9s+, J8s+, T7s+, 96s+, 86s+, 75s+, 64s, 53s+, 43s, AQo-ATo, KTo+, QJo',
+            '3bet': 'QQ+, AKs, AKo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K6s:0.5, K5s:0.5, AQo:0.5, KQo:0.5, QJs:0.5, QTs:0.5, Q8s:0.5, JJ:0.5, 65s:0.5',
+            call:   'TT-22, AJs-A5s, KJs-K7s, K4s-K3s, Q9s, J8s+, T7s+, 96s+, 86s+, 75s+, 64s, 53s+, 43s, AJo-ATo, KJo, QJo, AQs:0.5, A4s:0.5, A3s:0.5, A2s:0.5, KQs:0.5, K6s:0.5, K5s:0.5, K2s:0.5, AQo:0.5, KQo:0.5, QJs:0.5, QTs:0.5, Q8s:0.5, Q6s:0.5, JJ:0.5, KTo:0.5, 85s:0.5, 74s:0.5, 65s:0.5, 63s:0.5, 52s:0.5, 42s:0.5',
           },
         },
       },

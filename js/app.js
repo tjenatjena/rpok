@@ -23,7 +23,7 @@
     { id: 'aggro', label: 'vs. aggro', color: '#22c7e0' },
     { id: 'gto', label: 'vs. reg', color: '#d92b2b' },
     { id: 'lin', label: 'vs. reg linéaire', color: '#f08a24' },
-    { id: 'fish', label: 'vs. passif', color: '#ec6fb4' },
+    { id: 'fish', label: 'vs. fish / nit', color: '#ec6fb4' },
     { id: 'nit', label: 'vs. nit', color: '#3d5fd6' },
     { id: 'supernit', label: 'vs. super nit', color: '#2333a3' },
     { id: 'limp528', label: 'vs. 5-28', color: '#4a9d6e' },
