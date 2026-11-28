@@ -635,6 +635,13 @@
     last.className = 'drill-errors drill-last';
     last.hidden = true;
     menu.appendChild(last);
+    const stats = button('Stats', () => {
+      menu.hidden = true;
+      closeDrillSubmenus();
+      R.stats.open();
+    });
+    stats.className = 'drill-errors';
+    menu.appendChild(stats);
     const errors = button('Erreurs', openErrors);
     errors.className = 'drill-errors';
     menu.appendChild(errors);
@@ -880,6 +887,11 @@
   function showErrorHand(key) {
     const [kind, hero, villain, profile, hand] = key.split('|');
     closeErrors();
+    showSpot(kind, hero, villain, profile, hand);
+  }
+
+  // Affiche dans la table la range d'un spot du drill (hand = main à détailler, ou null).
+  function showSpot(kind, hero, villain, profile, hand) {
     if (state.drill) setDrill(null);
     if (!R.POSITIONS.includes(hero)) setFormat('9max');
     state.hero = hero;
@@ -1003,6 +1015,9 @@
     // Historique du drill pour les statistiques : réponses v2 décodées (voir EVENT_FIELDS) et
     // archive v1 (cumul sans date).
     log: { events: () => loadEvents().map(decodeEvent), archive: loadArchive },
+    // Pour stats.js : modes et types de question, libellés, couleurs de score, range d'un spot.
+    modes: DRILL_MODES, kinds: DRILL_KINDS, MIX_EPS, answerLabel, spotLabel: drillSpotLabel, profileBadge,
+    scoreColor, RING_C, miniRangeHtml, showSpot,
     question: () => drillQuestion,
     answered: () => drillAnswered,
     questionVillains: drillQuestionVillains,

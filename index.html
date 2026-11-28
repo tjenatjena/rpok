@@ -102,8 +102,21 @@
     </div>
   </div>
 
+  <div id="stats-modal" class="modal" hidden>
+    <div class="modal-box stats-box" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+      <header class="modal-head">
+        <h2 id="stats-title">Statistiques du drill</h2>
+        <button id="stats-close" class="modal-close" type="button" aria-label="Fermer">×</button>
+      </header>
+      <nav id="stats-tabs" class="stats-tabs" role="tablist"></nav>
+      <div id="stats-filters" class="errors-filters stats-filters"></div>
+      <div id="stats-body" class="errors-body stats-body"></div>
+    </div>
+  </div>
+
   <script src="js/ranges.js"></script>
   <script src="js/app.js"></script>
   <script src="js/drill.js"></script>
+  <script src="js/stats.js"></script>
 </body>
 </html>
