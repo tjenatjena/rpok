@@ -16,6 +16,7 @@ S'ouvre directement via `index.html`. Les ranges sont en lecture seule dans l'in
   - `Live_GTO.rm` : opens 9-max live GTO Wizard (UTG à HJ raise 2,5, CO / BU raise 3, SB raise 3,5), EV en labels
   - Range Manager écrase le fichier à l'enregistrement : faire recharger le fichier dans Range Manager après toute modification par script. Ne pas committer `rm/postflop/Cbet.rm`, `rm/preflop/MC26_reco.rm` ni `analyse-cbet/`.
 - Skill `pt4-ranges` (`.claude/skills/pt4-ranges/`) : analyse la base PokerTracker 4 locale (PostgreSQL, lecture seule) et compare field / GTO Wizard / chart vs. reg / jeu du héros pour proposer des retouches de ranges ; rapports dans `analyse-pt4/` (ignoré par git, contient le pseudo du héros), journal des changements dans `analyse-pt4/journal.md`
+- Skill `pt4-session` (`.claude/skills/pt4-session/`) : débrief préflop de la veille (ou d'une journée donnée) dans la base PT4, chaque décision du héros comparée aux mêmes références que `pt4-ranges/scripts/erreurs.py` ; rapport dans `analyse-pt4/sessions/AAAA-MM-JJ.md`
 
 ## Parcours utilisateur
 

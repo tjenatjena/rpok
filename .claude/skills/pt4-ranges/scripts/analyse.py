@@ -37,7 +37,7 @@ def query(sql, **var):
     env = dict(os.environ)
     env.setdefault('PGPASSWORD', 'dbpass')   # mot de passe par défaut de l'installateur PokerTracker 4
     cmd = [psql_path(), '-h', env.get('PGHOST', 'localhost'), '-p', env.get('PGPORT', '5432'),
-           '-U', env.get('PGUSER', 'postgres'), '-d', env.get('PT4_DB', 'PT4 DB'), '--csv', '-q', '-X']
+           '-U', env.get('PGUSER', 'postgres'), '-d', env.get('PT4_DB', 'PT4 DB'), '--csv', '-q', '-X', '-v', 'ON_ERROR_STOP=1']
     for k, v in var.items(): cmd += ['-v', f'{k}={v}']
     r = subprocess.run(cmd, input=sql, capture_output=True, text=True, encoding='utf-8', env=env)
     if r.returncode: sys.exit(r.stderr)
