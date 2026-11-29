@@ -7,7 +7,7 @@
   const R = window.RPok;
   // POSITIONS et tableLevel changent (format, table) : toujours lus via R.POSITIONS / R.tableLevel.
   const {
-    state, PROFILES, profileOf, CENTER, tableEl, $, fmt, lerp, seatXY, combos, allHands, handAt,
+    state, PROFILES, profileOf, tableEl, $, fmt, lerp, seatXY, combos, allHands, handAt,
     buildStrategy, heroOpenStrategy, background, render, renderTable, renderGrid, renderProfiles, hideMenu, setFormat,
   } = R;
 
@@ -631,7 +631,7 @@
     // au même endroit (plus près du centre que les vilains : les cartes du héros sont devant).
     const own = tableEl.querySelector('.bet[data-pos="' + q.hero + '"]');
     if (own) own.classList.remove('show');
-    bet.style.left = lerp(x, CENTER[0], R.HERO_BET_T) + '%';
+    bet.style.left = lerp(x, R.CENTER[0], R.HERO_BET_T) + '%';
     bet.style.top = R.heroBetTop(y);
   }
 

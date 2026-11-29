@@ -17,6 +17,20 @@
     '9max': [[50, 82], [20, 74], [6, 50], [12, 24], [35, 10], [65, 10], [88, 24], [94, 50], [80, 74]],
   };
   const CENTER = [50, 48];
+  // Table verticale (drill sur téléphone tenu en portrait, comme les applis de poker) : mêmes
+  // règles, sièges répartis sur les côtés d'un ovale debout, héros en bas.
+  const SLOTS_PORTRAIT = {
+    '6max': [[50, 86], [14, 65], [14, 33], [50, 10], [86, 33], [86, 65]],
+    '9max': [[50, 87], [17, 76], [11, 56], [12, 35], [28, 13], [72, 13], [88, 35], [89, 56], [83, 76]],
+  };
+  const CENTER_PORTRAIT = [50, 48];
+  const DEALER_PORTRAIT = {
+    '6max': [[73, 83], [30, 72], [30, 26], [64, 18], [70, 26], [70, 72]],
+    '9max': [[73, 83], [31, 84], [22, 64], [24, 27], [42, 21], [58, 21], [76, 27], [78, 64], [67, 84]],
+  };
+  const PORTRAIT_MQ = window.matchMedia('(max-width: 860px) and (orientation: portrait)');
+  const portrait = () => !!state.drill && PORTRAIT_MQ.matches;
+  const center = () => (portrait() ? CENTER_PORTRAIT : CENTER);
   // Bouton dealer pour chaque emplacement de siège (même ordre que SLOTS_BY_FORMAT) : à côté de la
   // plaque, hors de la ligne siège → centre où se posent les mises, et à droite des cartes du héros.
   const DEALER_BY_FORMAT = {
@@ -483,7 +497,7 @@
   const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
   const seatXY = (pos) => {
     const n = POSITIONS.length;
-    return SLOTS_BY_FORMAT[state.format][(posIdx(pos) - posIdx(state.hero) + n) % n];
+    return (portrait() ? SLOTS_PORTRAIT : SLOTS_BY_FORMAT)[state.format][(posIdx(pos) - posIdx(state.hero) + n) % n];
   };
 
   // Couleur du néon de la table (filet, lueur du rail, dos des cartes, joueurs dans le coup) :
@@ -494,6 +508,8 @@
 
   function renderTable() {
     renderFelt();
+    tableEl.classList.toggle('portrait', portrait());
+    const CENTER = center();
     const heroIdx = posIdx(state.hero);
     // Dernier vilain à avoir agi : tout joueur sans action assis avant lui (ou avant le héros) a
     // foldé, ex. HJ ouvre, SB 3bet -> CO et BU ont foldé, la BB reste à parler.
@@ -579,7 +595,8 @@
 
       const b = betEls[pos];
       // Mise du héros pendant le drill plus près du centre : ses cartes sont devant son siège.
-      const t = hiddenHero ? HERO_BET_T : y < 15 ? BET_T_TOP : BET_T;
+      const t = hiddenHero ? HERO_BET_T : portrait() ? (y < 15 ? BET_T_PORTRAIT_TOP : BET_T_PORTRAIT)
+        : y < 15 ? BET_T_TOP : BET_T;
       b.style.left = lerp(x, CENTER[0], t) + '%';
       b.style.top = hiddenHero ? heroBetTop(y) : lerp(y, CENTER[1], t) + '%';
       b.classList.toggle('show', bet > 0);
@@ -595,7 +612,7 @@
     heroCards.style.top = hy + '%';
 
     const n = POSITIONS.length;
-    const [bx, by] = DEALER_BY_FORMAT[state.format][(posIdx('BU') - posIdx(state.hero) + n) % n];
+    const [bx, by] = (portrait() ? DEALER_PORTRAIT : DEALER_BY_FORMAT)[state.format][(posIdx('BU') - posIdx(state.hero) + n) % n];
     const btn = $('#dealer');
     btn.style.left = bx + '%';
     btn.style.top = by + '%';
@@ -609,6 +626,10 @@
   // Sièges du rang du haut (nord, y < 15 %) : mise plus avancée vers le centre, sinon elle colle au
   // bord du tapis ; les sièges nord-est / nord-ouest gardent BET_T.
   const BET_T_TOP = 0.48;
+  // Table verticale : mises plus avancées (les sièges des côtés ont leurs cartes au-dessus de la
+  // plaque, côté centre), un peu moins pour le rang du haut, déjà loin du bord.
+  const BET_T_PORTRAIT = 0.5;
+  const BET_T_PORTRAIT_TOP = 0.42;
   // Position des jetons du héros pendant le drill (fraction du trajet siège → centre, en largeur).
   const HERO_BET_T = 0.5;
   // … et en hauteur, juste au-dessus de ses cartes : ancrés sur elles (en em, comme les cartes)
@@ -1073,7 +1094,7 @@
   // drill.js (chargé après ce fichier) lit ces fonctions et remplit RPok.drill.
   // POSITIONS et tableLevel changent : exposés par des getters.
   const RPok = window.RPok = {
-    state, PROFILES, profileOf, CENTER, tableEl, $, fmt, lerp, seatXY, combos, allHands, handAt,
+    state, PROFILES, profileOf, get CENTER() { return center(); }, tableEl, $, fmt, lerp, seatXY, combos, allHands, handAt,
     buildStrategy, heroOpenStrategy, background, render, renderTable, renderGrid, renderProfiles, hideMenu, setFormat,
     get POSITIONS() { return POSITIONS; },
     get tableLevel() { return tableLevel; },
@@ -1084,6 +1105,8 @@
   // Démarrage une fois tous les scripts chargés (drill.js compris).
   function init() {
     window.addEventListener('resize', positionDrillToggle);
+    // Téléphone tourné pendant le drill : table verticale (portrait) ou horizontale.
+    PORTRAIT_MQ.addEventListener('change', () => { if (state.drill) render(); });
     let savedFormat = null;
     try { savedFormat = localStorage.getItem(FORMAT_KEY); } catch (e) { /* stockage indisponible */ }
     setFormat(FORMATS[savedFormat] ? savedFormat : '6max');

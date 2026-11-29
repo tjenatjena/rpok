@@ -1144,3 +1144,69 @@ body.drilling.drill-answered .drill-range { display: block; }
   .mb-freq th, .mb-freq td.sc { padding: 10px 8px; }
 }
 .drill-range { display: none; }
+
+/* ---------- Drill sur téléphone tenu en portrait : table verticale ----------
+   Comme les applis de poker : la page tient dans l'écran, sans défilement ; bouton Drill en haut
+   (~5 %), table debout au milieu (~80 %), réponses sur une seule rangée en bas (~15 %). Les sièges
+   suivent SLOTS_PORTRAIT (js/app.js, classe .portrait posée sur la table par renderTable). */
+@media (max-width: 860px) and (orientation: portrait) {
+  body.drilling main {
+    height: 100vh; height: 100dvh; padding: 6px 8px calc(4px + env(safe-area-inset-bottom)); gap: 4px;
+  }
+  body.drilling .positions { flex: none; }
+  body.drilling #drill-toggle { margin-bottom: 0; padding: 8px 14px; }
+  body.drilling .table-wrap {
+    flex: 1; min-height: 0; container-type: size;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  body.drilling .table.portrait {
+    aspect-ratio: auto; max-width: none;
+    width: 100cqw; height: min(100cqh, 100cqw * 2);
+    font-size: clamp(9px, 3cqw, 14px);
+  }
+  /* Ovale debout : rail plus étroit que haut, place sur les côtés pour les sièges. */
+  .table.portrait .rail { inset: 9% 17%; padding: 3.2%; }
+  .table.portrait .felt::after { inset: 3.5%; }
+  .table.portrait .plate { min-width: 6.4em; gap: .6em; padding: .45em .6em; }
+  .table.nine.portrait .plate { min-width: 5.6em; gap: .4em; padding: .4em .45em; }
+  body.drilling .table.portrait .seat.hero .plate { min-width: 9em; }
+
+  /* Bas de l'écran : compteur au-dessus à droite, réponses sur une rangée, ligne temps / EV,
+     puis Range / Suivant ; hauteur fixe pour que la table ne bouge jamais. */
+  /* Au-dessus de la table : le compteur déborde sur son bas, la grille (Range ▾) la recouvre. */
+  body.drilling .range { flex: none; position: relative; z-index: 5; container-type: normal; }
+  body.drilling .panel { position: relative; padding: 0; overflow: visible; }
+  body.drilling .panel-main { height: auto; display: block; }
+  body.drilling .panel-head { position: absolute; right: 2px; top: -20px; margin: 0; }
+  body.drilling .panel-head h2, body.drilling .drill-score { font-size: 13px; }
+  body.drilling .drill-panel { padding-top: 0; gap: 3px; display: flex; flex-direction: column; }
+  body.drilling .drill-actions { order: 1; }
+  body.drilling .drill-meta { order: 2; min-height: 14px; font-size: 11px; line-height: 14px; }
+  body.drilling .drill-actions,
+  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px;
+  }
+  /* Bouton en colonne : icône + action sur la première ligne, sizing (puis fréquence après la
+     réponse) dessous ; pas de raccourci clavier sur téléphone. */
+  body.drilling .drill-btn,
+  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn {
+    flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 6px;
+    min-height: 50px; padding: 5px 4px; font-size: 14px; border-radius: 10px;
+  }
+  body.drilling .drill-btn .key { display: none; }
+  /* Quatre réponses (3b liné / pola) : boutons étroits, sans icône pour que l'action tienne sur une ligne. */
+  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { font-size: 13px; padding: 5px 2px; }
+  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn .ico { display: none; }
+  body.drilling .drill-btn .sz, body.drilling .drill-btn .pct { flex-basis: 100%; margin: 0; text-align: center; font-size: 12.5px; }
+  body.drilling .drill-btn:disabled .sz { display: none; }
+  body.drilling .drill-nav { min-height: 34px; margin-top: 0; }
+  body.drilling .drill-next, body.drilling .drill-range { padding: 7px 14px; }
+
+  /* Range ▾ : la grille s'ouvre par-dessus la table, au-dessus des réponses. */
+  body.drilling.drill-answered.show-range .grid {
+    position: absolute; z-index: 20; top: auto; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+    width: min(calc(100vw - 16px), 480px); height: min(calc(100vw - 16px), 480px);
+    padding: 4px; background: var(--bg); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.6);
+  }
+  body.drilling.drill-answered.show-range .panel-main { visibility: visible; }
+}
