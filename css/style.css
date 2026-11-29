@@ -857,8 +857,8 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
 .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { padding: 11px 12px; }
 /* Barre de décision façon Mobius : cartes gris anthracite en léger relief, fine bordure blanche ; icône dans la
    couleur de l'action (--c), raccourci clavier à droite. Après la réponse, la fréquence (--f) remplit
-   le fond, les réponses jouées (ou celle du RNG) s'allument dans leur couleur, la réponse donnée est
-   cernée de blanc, les autres s'estompent. */
+   le fond ; les bonnes réponses (jouées par la stratégie, ou celle du RNG) passent en vert, la réponse
+   donnée en rouge si elle est fausse (--st = couleur du verdict), les autres s'estompent. */
 .drill-btn {
   position: relative; overflow: hidden; display: flex; align-items: center; gap: 9px;
   padding: 14px 15px; border: 1px solid var(--btn-border); border-radius: 12px; color: var(--text); font-weight: 600; font-size: 14px; letter-spacing: 0;
@@ -868,7 +868,7 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
 }
 .drill-btn::before {
   content: ''; position: absolute; inset: 0 auto 0 0; width: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 34%, transparent), color-mix(in srgb, var(--c) 14%, transparent));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--st, var(--c)) 34%, transparent), color-mix(in srgb, var(--st, var(--c)) 14%, transparent));
   transition: width .6s cubic-bezier(.2, .8, .2, 1);
 }
 .drill-btn > * { position: relative; }
@@ -884,9 +884,16 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
 .drill-btn:disabled::before { width: var(--f, 0%); }
 .drill-btn:disabled .pct { display: block; }
 .drill-btn:disabled .key { display: none; }
-.drill-btn.expected { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 18px color-mix(in srgb, var(--c) 30%, transparent); }
-.drill-btn.given:not(.expected) { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
-.drill-btn.given.expected { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 18px color-mix(in srgb, var(--c) 30%, transparent); }
+/* Bonne réponse : vert ; réponse donnée fausse : rouge ; la réponse donnée juste a un vert plus franc. */
+.drill-btn.expected { --st: #2fbf71; }
+.drill-btn.given:not(.expected) { --st: #e8483c; }
+.drill-btn.expected, .drill-btn.given {
+  border-color: var(--st);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--st) 14%, #2b313b), color-mix(in srgb, var(--st) 10%, #20252d));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--st) 55%, transparent), 0 0 18px color-mix(in srgb, var(--st) 30%, transparent);
+}
+.drill-btn.given { box-shadow: 0 0 0 2px var(--st), 0 0 22px color-mix(in srgb, var(--st) 45%, transparent); }
+.drill-btn.expected .pct, .drill-btn.given .pct { color: var(--st); }
 .drill-btn:disabled:not(.given):not(.expected) { opacity: .5; }
 .drill-next[hidden] { display: none; }
 /* Ligne « Voir la range » (petit écran) à gauche + « Suivant » à droite, même largeur. */
@@ -956,7 +963,6 @@ body.drilling .table.nine .hero-cards { width: 7.29em; }
 .hero-cards .drill-card i { font-style: normal; font-size: .95em; line-height: 1.1; }
 /* Plaque du héros élargie pendant le drill, à la largeur de ses cartes. */
 body.drilling .seat.hero .plate { min-width: 9em; }
-.hero-cards .drill-card { transition: opacity .35s ease-in; }
 /* Nouvelle main : les deux cartes sortent ensemble de la plaque du héros, de bas en haut (le
    découpage suit le déplacement, les cartes émergent de la ligne du milieu de la plaque) ;
    départ décalé pour suivre le glissement des sièges (transition de .5s). */
@@ -968,7 +974,6 @@ body.drilling .seat.hero .plate { min-width: 9em; }
 @media (prefers-reduced-motion: reduce) { .hero-cards .drill-card.deal { animation: none; } }
 /* Jetons du héros pendant le drill : le jeton (et non le groupe jeton + montant) centré sur sa main. */
 .bet.hero-bet { transform: translate(-.65em, -50%); }
-.hero-cards.mucked .drill-card { opacity: 0; }
 /* RNG : mini carré juste à droite de la plaque du héros (le bas des cartes = milieu de la plaque). */
 .hero-cards .drill-rng {
   position: absolute; left: calc(100% + 1em); top: 100%; transform: translateY(-50%);
@@ -1010,10 +1015,11 @@ body.drilling.drill-answered .drill-range { display: block; }
      décision collée dessous ; la place libre reste au-dessus des profils. */
   body.drilling .table-wrap {
     flex: 1; min-height: 0; height: auto; container-type: size;
-    flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px;
+    flex-direction: column; justify-content: flex-end; align-items: center; gap: 22px;
   }
   body.drilling .table {
-    --th: min(calc(100cqh - 44px), calc((100cqw - 40px) / 2.2));
+    /* 58px = ligne des profils (30px) + écart profils → table (22px) + marge. */
+    --th: min(calc(100cqh - 58px), calc((100cqw - 40px) / 2.2));
     height: var(--th); font-size: clamp(10px, calc(var(--th) * .042), 18px);
   }
   body.drilling .profiles-ghost { display: none; }

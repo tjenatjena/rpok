@@ -485,7 +485,7 @@
       const [x, y] = seatXY(pos);
       const seat = seatEls[pos];
       const isHero = pos === state.hero;
-      // Drill : l'action du héros est la question, donc ni jetons ni montant, juste « ? ».
+      // Drill : l'action du héros est la question, donc rien sous son siège (ni action ni « ? »).
       const hiddenHero = isHero && state.drill;
 
       let act = null, amt = 0;
@@ -542,10 +542,8 @@
       tag.style.background = '';
       tag.style.color = '';
       if (hiddenHero) {
-        tag.textContent = '?';
-        tag.style.background = window.ACTIONS.raise.color;
-        tag.style.color = window.ACTIONS.raise.text;
-        tag.classList.add('show');
+        // Drill : rien sous le héros, son action est la question.
+        tag.textContent = '';
       } else if (folded) {
         tag.textContent = 'Fold';
         tag.classList.add('show', 'fold');

@@ -593,14 +593,12 @@
     next.focus();
   }
 
-  /* Animations de la réponse : jeton du héros vers la table (relance ou call, avec le montant),
-     cartes du héros en fondu (fold ; rien sur un check). Le jeton reste posé jusqu'à la
-     question suivante. */
+  /* Animation de la réponse : jeton du héros vers la table (relance ou call, avec le montant),
+     posé jusqu'à la question suivante ; rien sur un fold ou un check (les cartes restent). */
 
   function clearDrillFx() {
     tableEl.querySelectorAll('.fx-bet').forEach((el) => el.remove());
     $('.panel').classList.remove('drill-ok', 'drill-mix', 'drill-ko');
-    $('#hero-cards').classList.remove('mucked');
   }
 
   // Montant misé par la réponse : call = mise à suivre ; relance = taille de la variante que la
@@ -618,11 +616,8 @@
     clearDrillFx();
     const [x, y] = seatXY(q.hero);
     const place = (el, px, py) => { el.style.left = px + '%'; el.style.top = py + '%'; };
-    if (a === 'fold') {
-      // Fold : les cartes du héros disparaissent en fondu (rien sur le check de la BB).
-      if (answerLabel(a, q) === 'Fold') $('#hero-cards').classList.add('mucked');
-      return;
-    }
+    // Fold (ou check de la BB) : rien ne bouge, les cartes du héros restent visibles.
+    if (a === 'fold') return;
     const bet = document.createElement('div');
     bet.className = 'bet fx-bet hero-bet';
     bet.innerHTML = '<span class="chip"></span><span class="amt"></span>';
