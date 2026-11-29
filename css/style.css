@@ -850,7 +850,7 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
   cursor: pointer; letter-spacing: .5px; color: #fff;
   transition: filter .15s;
 }
-.drill-btn:hover:not(:disabled) { filter: brightness(1.15); }
+.drill-btn:hover:not(.done) { filter: brightness(1.15); }
 .drill-btn .sz { white-space: nowrap; }
 /* Quatre réponses (Def BB avec 3b liné et 3b pola) : grille 2×2 sur petit écran. */
 .drill-actions:has(> .drill-btn:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -872,7 +872,7 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
   transition: width .6s cubic-bezier(.2, .8, .2, 1);
 }
 .drill-btn > * { position: relative; }
-.drill-btn:hover:not(:disabled) { filter: none; transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 10px 24px rgba(0,0,0,.45); }
+.drill-btn:hover:not(.done) { filter: none; transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 10px 24px rgba(0,0,0,.45); }
 .drill-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .drill-btn .ico { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .drill-btn .lbl { font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
@@ -880,10 +880,10 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
 .drill-btn .pct, .drill-btn .key { margin-left: auto; }
 .drill-btn .pct { display: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .drill-btn .key { font-size: 10.5px; font-weight: 700; color: #8d96a1; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 1px 5px; }
-.drill-btn:disabled { cursor: default; opacity: 1; }
-.drill-btn:disabled::before { width: var(--f, 0%); }
-.drill-btn:disabled .pct { display: block; }
-.drill-btn:disabled .key { display: none; }
+.drill-btn.done { cursor: pointer; opacity: 1; }
+.drill-btn.done::before { width: var(--f, 0%); }
+.drill-btn.done .pct { display: block; }
+.drill-btn.done .key { display: none; }
 /* Bonne réponse : vert ; réponse donnée fausse : rouge ; la réponse donnée juste a un vert plus franc. */
 .drill-btn.expected { --st: #2fbf71; }
 .drill-btn.given:not(.expected) { --st: #e8483c; }
@@ -894,7 +894,7 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
 }
 .drill-btn.given { box-shadow: 0 0 0 2px var(--st), 0 0 22px color-mix(in srgb, var(--st) 45%, transparent); }
 .drill-btn.expected .pct, .drill-btn.given .pct { color: var(--st); }
-.drill-btn:disabled:not(.given):not(.expected) { opacity: .5; }
+.drill-btn.done:not(.given):not(.expected) { opacity: .5; }
 .drill-next[hidden] { display: none; }
 /* Ligne « Voir la range » (petit écran) à gauche + « Suivant » à droite, même largeur. */
 .drill-nav { display: flex; gap: 8px; width: 100%; margin-top: 8px; }
@@ -1198,7 +1198,7 @@ body.drilling.drill-answered .drill-range { display: block; }
   body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { font-size: 13px; padding: 5px 2px; }
   body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn .ico { display: none; }
   body.drilling .drill-btn .sz, body.drilling .drill-btn .pct { flex-basis: 100%; margin: 0; text-align: center; font-size: 12.5px; }
-  body.drilling .drill-btn:disabled .sz { display: none; }
+  body.drilling .drill-btn.done .sz { display: none; }
   body.drilling .drill-nav { min-height: 34px; margin-top: 0; }
   body.drilling .drill-next, body.drilling .drill-range { padding: 7px 14px; }
 

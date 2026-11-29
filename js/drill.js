@@ -123,6 +123,8 @@
   let drillQuestion = null;
   // true une fois la question courante répondue : affiche alors toute la range de l'exercice.
   let drillAnswered = false;
+  // Instant de la réponse (ms) : un clic sur un bouton juste après ne passe pas encore à la suite.
+  let answeredAt = 0;
 
   // Part des questions tirées parmi les mains « border » (le reste : n'importe quelle main).
   const DRILL_BORDER_SHARE = 0.85;
@@ -552,6 +554,7 @@
       (ev != null ? ' · EV ' + (ev > 0 ? '= +' + bb(ev) : '≈ 0 bb') : '') +
       (cost ? ' · fold à tort : −' + bb(cost) : '');
     drillAnswered = true;
+    answeredAt = Date.now();
     document.body.classList.add('drill-answered');
     // Range ouverte à la question précédente : elle se rouvre d'elle-même après la réponse.
     document.body.classList.toggle('show-range', rangeOpen);
@@ -575,7 +578,9 @@
     const expected = q.rng != null ? [q.rngAnswer] : played;
     document.querySelectorAll('.drill-btn').forEach((b) => {
       const f = q.freqs[b.dataset.answer] || 0;
-      b.disabled = true;
+      // Répondu : le bouton reste cliquable, un second clic passe à la main suivante.
+      b.classList.add('done');
+      b.title = 'Main suivante';
       b.classList.toggle('given', b.dataset.answer === action);
       b.classList.toggle('expected', expected.includes(b.dataset.answer));
       b.style.setProperty('--f', (f * 100).toFixed(1) + '%');
@@ -1112,7 +1117,7 @@
           return key === 'f' ? a === 'fold' : key === 'c' ? a === 'call' : key === 'l' ? a === '3blin'
             : key === 'p' ? a === '3bpol' : a !== 'fold' && a !== 'call';
         });
-        if (btn && !btn.disabled) { e.preventDefault(); answerDrill(btn.dataset.answer); }
+        if (btn) { e.preventDefault(); answerDrill(btn.dataset.answer); }
       }
     });
   }
@@ -1121,7 +1126,11 @@
     $('#drill-toggle').addEventListener('click', toggleDrill);
     $('#drill-actions').addEventListener('click', (e) => {
       const b = e.target.closest('.drill-btn');
-      if (b && !b.disabled) answerDrill(b.dataset.answer);
+      if (!b) return;
+      // Après la réponse, un second clic sur n'importe quel bouton passe à la main suivante (sauf
+      // double-clic involontaire juste après la réponse, pour laisser voir le verdict).
+      if (!drillAnswered) answerDrill(b.dataset.answer);
+      else if (Date.now() - answeredAt > 350) nextDrillQuestion();
     });
     $('#drill-next').addEventListener('click', nextDrillQuestion);
     // Petit écran : la grille est masquée pendant le drill ; ce bouton (visible après la réponse)
