@@ -120,8 +120,8 @@
       table: {
         head: ['', '2x', '2,5x', '3x'],
         rows: [
-          ['IP (×3,3)', '7 bb', '8,5 bb', '10 bb'],
-          ['SB (×4,3)', '9 bb', '11 bb', '13 bb'],
+          ['IP (×3)', '6 bb', '7,5 bb', '9 bb'],
+          ['SB (×4)', '8 bb', '10 bb', '12 bb'],
           ['BB liné', '9 bb', '11 bb', '13 bb'],
           ['BB pola', '10 bb', '13 bb', '15 bb'],
         ],
@@ -257,6 +257,26 @@
   const list = (lines, cls) => '<ul class="note-lines' + (cls ? ' ' + cls : '') + '">' +
     lines.map((l) => '<li>' + l + '</li>').join('') + '</ul>';
 
+  // Notes propres au spot (champ « notes » de la range, repris des descriptions des onglets de
+  // MC26+W25 vs. reg.rm) : une ligne sans tiret suivie de lignes « - … » devient un sous-titre,
+  // la ligne « Source : … » est rejetée à la fin, en retrait.
+  const escNote = (s) => s.replace(/->/g, '→').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function spotNotesHtml(notes, after) {
+    const src = notes.filter((l) => l.startsWith('Source'));
+    const lines = notes.filter((l) => !l.startsWith('Source'));
+    let html = after ? '<h4 class="gap">Notes</h4>' : '<h3>Notes</h3>';
+    let items = [];
+    const flush = () => { if (items.length) html += list(items); items = []; };
+    lines.forEach((l, i) => {
+      const dash = l.startsWith('- ');
+      if (!dash && (lines[i + 1] || '').startsWith('- ')) { flush(); html += '<h4>' + escNote(l) + '</h4>'; }
+      else items.push(escNote(dash ? l.slice(2) : l));
+    });
+    flush();
+    if (src.length) html += list(src.map(escNote), 'gap');
+    return html;
+  }
+
   function isoNotesHtml(cur) {
     const extra = ISO_PROFILE_NOTES[cur.profile];
     const extraHtml = !extra ? ''
@@ -282,7 +302,9 @@
   function renderSizingNote(cur) {
     const el = $('#sizing-note');
     const note = SIZING_NOTES[cur.kind];
-    if (!note) { el.hidden = true; el.innerHTML = ''; return; }
+    const notes = !cur.missing && cur.spot.notes;
+    if (!note && !notes) { el.hidden = true; el.innerHTML = ''; return; }
+    if (!note) { el.innerHTML = spotNotesHtml(notes, false); el.hidden = false; return; }
     let html = '<h3>' + note.title + '</h3>';
     const table = (note.tables && note.tables[state.hero + ' vs ' + cur.villain]) || note.table;
     if (table) {
@@ -298,7 +320,8 @@
       html += '<div class="sizing-pair">' + note.pair.map((c) => '<span>' + c + '</span>').join('') + '</div>';
     }
     if (cur.kind === 'vs3bet' && !cur.missing) html += '<div class="sizing-pair">IP: x2,2 &amp; OOP: x2,7 (max: ' + fmt(cur.spot.size) + 'bb)</div>';
-    if (cur.kind === 'threebet') html += threebetNotesHtml(cur);
+    if (notes) html += spotNotesHtml(notes, true);
+    else if (cur.kind === 'threebet') html += threebetNotesHtml(cur);
     if (cur.kind === 'iso') html += isoNotesHtml(cur);
     el.innerHTML = html;
     el.hidden = false;

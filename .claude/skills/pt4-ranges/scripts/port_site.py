@@ -2,7 +2,8 @@
 opens LJ à SB, 3bet (callfish en marque), défense BB (3bpol / 3blin / call), défense vs 3bet (4bet / 4betlight / call).
 Usage : python -I -X utf8 .claude/skills/pt4-ranges/scripts/port_site.py [--write]  (sans --write : aperçu)
 """
-import json, os, sys
+import json, os, re, sys
+NOTES = {}   # chemin de l'onglet -> lignes de notes
 RANKS = 'AKQJT98765432'
 
 
@@ -52,6 +53,7 @@ def tab(*path):
     for n in path[:-1]:
         node = C[next(k for k in node['children'] if C[k]['name'] == n)]
     t = next(node['tabs'][t] for t in node['tabList'] if node['tabs'][t]['name'] == path[-1])
+    NOTES[path] = notes_of(t.get('description'))
     d = {}
     for r in t['rangeList']:
         a = R[r['id']]['name']
@@ -59,13 +61,23 @@ def tab(*path):
     return d
 
 
+def notes_of(desc):
+    """Lignes de la description de l'onglet (sans la ligne de sizing seule, déjà affichée par le site)."""
+    lines = [l.strip() for l in (desc or '').splitlines() if l.strip()]
+    return [l for l in lines if not re.fullmatch(r'4bet [\d.,]+bb', l)]
+
+
 def key(a): return f"'{a}':" if a[0].isdigit() else f'{a}:'
 
 
-def block(ind, size, actions, extra=None):
+def block(ind, size, actions, extra=None, notes=None):
     p = ' ' * ind
     L = [f'{p}gto: {{', f'{p}  size: {size:g},']
     for k, v in (extra or {}).items(): L.append(f'{p}  {k}: {v},')
+    if notes:
+        L.append(f'{p}  notes: [')
+        L += [f'{p}    {json.dumps(n, ensure_ascii=False)},' for n in notes]
+        L.append(f'{p}  ],')
     L.append(f'{p}  actions: {{')
     for a, d in actions:
         d = {h: round(min(f, 1), 4) for h, f in d.items() if f > 1e-9}
@@ -78,7 +90,8 @@ ENTRIES = []   # (section, hero, villain|None, indent, texte)
 OPENERS = ['LJ', 'HJ', 'CO', 'BU', 'SB']
 for p in OPENERS:
     d = tab('Opening', p)
-    ENTRIES.append(('open', p, None, 6, block(6, 3 if p == 'SB' else 2.5, [('raise', {h: sum(x.values()) for h, x in d.items()})])))
+    ENTRIES.append(('open', p, None, 6, block(6, 3 if p == 'SB' else 2.5, [('raise', {h: sum(x.values()) for h, x in d.items()})],
+                                              notes=NOTES[('Opening', p)])))
 for hero in ['HJ', 'CO', 'BU', 'SB']:
     for op in OPENERS[:OPENERS.index(hero)]:
         d = tab('3Bet', hero, f'vs. {op}')
@@ -87,8 +100,8 @@ for hero in ['HJ', 'CO', 'BU', 'SB']:
             r = sum(f for a, f in x.items() if a.startswith('3bet')); c = sum(f for a, f in x.items() if a.startswith('Call'))
             if r: three[h] = r + c          # sans fish : la main 3bettée est 3bettée à 100 % de sa fréquence jouée
             if c: fish[h] = 1
-        ENTRIES.append(('threebet', hero, op, 8, block(8, 11 if hero == 'SB' else 8.5, [('3bet', three)],
-                                                        {'callfish': f"'{notation(fish)}'"} if fish else None)))
+        ENTRIES.append(('threebet', hero, op, 8, block(8, 10 if hero == 'SB' else 7.5, [('3bet', three)],
+                                                        {'callfish': f"'{notation(fish)}'"} if fish else None, NOTES[('3Bet', hero, f'vs. {op}')])))
 for op in OPENERS:
     d = tab('3Bet', 'BB', f'vs. {op}')
     pol = {h: sum(f for a, f in x.items() if 'pola' in a) for h, x in d.items()}
@@ -96,7 +109,7 @@ for op in OPENERS:
     cal = {h: sum(f for a, f in x.items() if a.startswith('Call')) for h, x in d.items()}
     sp, sl = (11, 9) if op == 'SB' else (13, 11)
     ENTRIES.append(('threebet', 'BB', op, 8, block(8, sl, [('3bpol', pol), ('3blin', lin), ('call', cal)],
-                                                   {'sizes': f"{{ '3blin': {sl}, '3bpol': {sp} }}"})))
+                                                   {'sizes': f"{{ '3blin': {sl}, '3bpol': {sp} }}"}, NOTES[('3Bet', 'BB', f'vs. {op}')])))
 for i, o in enumerate(OPENERS):
     for t in ['HJ', 'CO', 'BU', 'SB', 'BB'][i:]:
         cn = tab('Défense 3Bet', o, f'vs. {t}')
@@ -107,7 +120,8 @@ for i, o in enumerate(OPENERS):
                 elif a.startswith('4bet'): val[h] = val.get(h, 0) + f
                 elif a.startswith('Call'): cal[h] = cal.get(h, 0) + f
                 if a.startswith('4bet'): size = float(a.split('(')[1].split('bb')[0].replace(',', '.'))
-        ENTRIES.append(('vs3bet', o, t, 8, block(8, size, [('4bet', val), ('4betlight', light), ('call', cal)])))
+        ENTRIES.append(('vs3bet', o, t, 8, block(8, size, [('4bet', val), ('4betlight', light), ('call', cal)],
+                                                 notes=NOTES[('Défense 3Bet', o, f'vs. {t}')])))
 
 src = open(ROOT + 'js/ranges.js', encoding='utf-8').read()
 
