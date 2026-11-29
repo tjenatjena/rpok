@@ -10,6 +10,10 @@
   --neon: #d92b2b;
   /* Hauteur de la table : la bande table + profils ne dépasse jamais cette hauteur. */
   --table-h: clamp(140px, 26vh, 230px);
+  /* Boutons au style « carte » (décisions, menus du haut, menu Drill, profils du drill) : nettement
+     plus clairs que le fond de la page pour ne pas faire noir sur noir. */
+  --btn-bg: linear-gradient(180deg, #2b313b, #20252d);
+  --btn-border: rgba(255,255,255,.26);
 }
 
 * { box-sizing: border-box; }
@@ -75,6 +79,27 @@ main {
 .format-switch button:hover { color: var(--text); }
 .format-switch button.active { background: var(--accent); color: #fff; }
 
+/* Menus du haut (positions, Drill et son menu, 9max / 6max) au style des boutons de décision :
+   cartes sombres en léger relief, fine bordure blanche ; l'élément actif s'allume en néon rouge
+   (couleur d'accent du site). */
+.positions button[data-pos], #drill-toggle, .format-switch {
+  background: var(--btn-bg); color: var(--text);
+  border: 1px solid var(--btn-border); border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 4px 12px rgba(0,0,0,.35);
+}
+.positions button[data-pos]:hover:not(:disabled), #drill-toggle:hover { border-color: rgba(255,255,255,.4); }
+.positions button[data-pos].active, #drill-toggle.active {
+  background: linear-gradient(180deg, #3a2a2b, #2a1f20); color: #fff; border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.06);
+}
+.format-switch { padding: 3px; }
+.format-switch button { border-radius: 7px; }
+.format-switch button.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: #fff;
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
 .drill-menu {
   position: absolute; left: 0; top: calc(100% + 4px); z-index: 10;
   display: flex; flex-direction: column; gap: 3px;
@@ -104,6 +129,16 @@ main {
 .drill-sub::before { content: ''; position: absolute; right: 100%; top: 0; width: 8px; height: 100%; }
 .drill-item:hover > .drill-sub, .drill-item.open > .drill-sub { display: flex; }
 .drill-sub .drill-profile { border-left: 3px solid var(--pc); }
+/* Menu Drill au même style : panneau sombre, entrées en cartes à fine bordure blanche, profils du
+   sous-menu bordés du néon de leur couleur. */
+.drill-menu, .drill-sub { background: #181c22; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; }
+.drill-menu button {
+  background: var(--btn-bg); border: 1px solid rgba(255,255,255,.2); border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+}
+.drill-menu button:hover, .drill-item.open > .drill-mode { border-color: rgba(255,255,255,.38); }
+.drill-sub .drill-profile { border: 1px solid color-mix(in srgb, var(--pc) 60%, transparent); }
+.drill-sub .drill-profile:hover { border-color: var(--pc); box-shadow: 0 0 10px color-mix(in srgb, var(--pc) 40%, transparent); }
 
 /* Entrée « Erreurs » du menu Drill (ouvre le journal des erreurs). */
 .drill-menu .drill-errors { margin-top: 4px; color: var(--muted); }
@@ -539,33 +574,31 @@ main {
   font-size: clamp(9px, 1.5vh, 12px);
 }
 
-/* Table sombre à néons (style Mobius) : rail noir mat, tapis presque noir teinté de la couleur du
-   profil (--neon, posée par renderFelt), filet lumineux intérieur et lueur du rail de la même
-   couleur ; on voit d'un coup d'œil le profil de la table. */
+/* Table sombre (style Mobius) : rail noir mat, tapis presque noir, en neutre ; la couleur du profil
+   (--neon, posée par renderFelt) n'apparaît que sur le filet néon intérieur du tapis et sur le
+   cadre des vilains encore dans le coup (.seat.in-hand .plate). */
 .rail {
   position: absolute; inset: 16% 12%;
   border-radius: 999px;
   background: linear-gradient(180deg, #17181b, #0b0c0e);
   padding: 2.4%;
-  box-shadow: 0 1.6em 3.2em rgba(0,0,0,.65), 0 0 2.2em color-mix(in srgb, var(--neon) 16%, transparent),
-    inset 0 1px 0 rgba(255,255,255,.05);
-  transition: box-shadow .4s;
+  box-shadow: 0 1.6em 3.2em rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.05);
 }
 .felt {
   position: relative; overflow: hidden;
   width: 100%; height: 100%;
   border-radius: 999px;
-  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--neon) 14%, #0d0f12) 0%, #0a0b0e 60%, #060709 100%);
+  background: radial-gradient(ellipse at 50% 40%, #16191e 0%, #0c0e11 60%, #07080a 100%);
   box-shadow: inset 0 0 3em rgba(0,0,0,.65);
 }
 .felt::after {
   content: ''; position: absolute; inset: 4.5%; border-radius: 999px; pointer-events: none;
   border: 1px solid color-mix(in srgb, var(--neon) 55%, transparent);
-  box-shadow: 0 0 1em color-mix(in srgb, var(--neon) 35%, transparent), inset 0 0 1em color-mix(in srgb, var(--neon) 15%, transparent);
+  box-shadow: 0 0 .8em color-mix(in srgb, var(--neon) 28%, transparent), inset 0 0 .8em color-mix(in srgb, var(--neon) 10%, transparent);
 }
 
 .pot {
-  position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 41%; transform: translate(-50%, -50%);
   padding: .35em .9em; border-radius: 999px;
   background: rgba(0,0,0,.45); color: #b6bcc4; font-size: 1em;
 }
@@ -620,20 +653,23 @@ main {
 }
 .seat.folded .plate { opacity: .45; }
 
-/* Cartes face cachée des vilains encore dans le coup : droites, côte à côte, à moitié cachées
-   derrière la plaque (même dos que les cartes jetées au fold dans le drill). */
+/* Cartes face cachée des vilains encore dans le coup, pendant le drill seulement (pas en
+   consultation avec la grille) : droites, côte à côte, à moitié cachées derrière la plaque. */
 .hole {
-  position: absolute; left: 50%; top: -1.25em; z-index: 0;
-  display: flex; gap: .12em; transform: translateX(-50%);
+  position: absolute; left: .35em; right: .35em; top: -1.5em; z-index: 0;
+  display: flex; gap: .05em;
   opacity: 0; transition: opacity .3s; pointer-events: none;
 }
-.seat.in-hand .hole { opacity: 1; }
+body.drilling .seat.in-hand .hole { opacity: 1; }
+/* Dos de cartes blancs : fin quadrillage gris clair dans un cadre blanc. */
 .hole i {
-  width: 1.55em; height: 2.15em; border-radius: .2em;
-  border: 1px solid color-mix(in srgb, var(--neon) 70%, transparent);
-  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--neon) 30%, #111) 0 .22em, color-mix(in srgb, var(--neon) 42%, #111) .22em .44em);
-  box-shadow: 0 0 .5em color-mix(in srgb, var(--neon) 35%, transparent);
+  border-radius: .2em; border: 1px solid rgba(0,0,0,.35);
+  background: repeating-linear-gradient(45deg, #e4e6ea 0 .16em, #f8f9fa .16em .32em),
+    repeating-linear-gradient(-45deg, #e4e6ea 0 .16em, #f8f9fa .16em .32em);
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 .14em #fff, 0 .1em .3em rgba(0,0,0,.55);
 }
+.hole i { flex: 1; height: 2.5em; }
 
 /* Drill : les sièges du héros et des vilains de la question deviennent cliquables pour verrouiller
    leur position (cadenas en haut à droite). */
@@ -676,19 +712,6 @@ main {
 /* Drill : jeton du héros qui glisse vers la table (un peu plus lent que les mises normales). */
 .bet.fx-bet { transition: left .45s cubic-bezier(.2,.7,.3,1), top .45s cubic-bezier(.2,.7,.3,1), opacity .15s; z-index: 3; }
 .bet.fx-bet .amt { font-weight: 700; }
-
-/* Drill : cartes du héros jetées vers le centre sur un fold. */
-.fx-card {
-  position: absolute; z-index: 3; width: 1.8em; height: 2.5em;
-  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
-  border-radius: .25em; border: .12em solid #f4f1e8;
-  background: repeating-linear-gradient(45deg, #9b1c1c 0 .2em, #b83232 .2em .4em);
-  box-shadow: 0 2px 6px rgba(0,0,0,.5);
-}
-.fx-card.go {
-  transition: left .6s ease-in, top .6s ease-in, transform .6s ease-in, opacity .6s ease-in;
-  opacity: 0;
-}
 
 /* Menu d'action d'un vilain */
 
@@ -829,22 +852,42 @@ main {
 }
 .drill-btn:hover:not(:disabled) { filter: brightness(1.15); }
 .drill-btn .sz { white-space: nowrap; }
-/* Quatre réponses (Def BB avec 3b liné et 3b pola) : grille 2×2 (Fold / Call au-dessus, relances
-   en dessous), boutons moins hauts pour garder l'écran sans scroll. */
+/* Quatre réponses (Def BB avec 3b liné et 3b pola) : grille 2×2 sur petit écran. */
 .drill-actions:has(> .drill-btn:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { padding: 8px; }
-.drill-btn:disabled { cursor: default; opacity: .7; }
-.drill-btn.fold { background: #2f3a48; }
-.drill-btn.raise, .drill-btn.threebet { background: #e3b31b; color: #1d232b; }
-.drill-btn.call { background: #3fa96b; }
-.drill-btn.threebet-lin { background: #e3b31b; color: #1d232b; }
-.drill-btn.threebet-pol { background: #c39bd3; color: #1d232b; }
-.drill-btn.fourbet { background: #e0523f; }
-.drill-btn.squeeze { background: #d93b3b; }
-.drill-btn.iso { background: #9b1c1c; }
-/* Après la réponse : la réponse donnée et la bonne réponse restent nettes, les autres s'estompent. */
-.drill-btn:disabled:not(.given):not(.expected) { opacity: .35; }
-.drill-btn.expected { border-color: #fff; }
+.drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { padding: 11px 12px; }
+/* Barre de décision façon Mobius : cartes gris anthracite en léger relief, fine bordure blanche ; icône dans la
+   couleur de l'action (--c), raccourci clavier à droite. Après la réponse, la fréquence (--f) remplit
+   le fond, les réponses jouées (ou celle du RNG) s'allument dans leur couleur, la réponse donnée est
+   cernée de blanc, les autres s'estompent. */
+.drill-btn {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 9px;
+  padding: 14px 15px; border: 1px solid var(--btn-border); border-radius: 12px; color: var(--text); font-weight: 600; font-size: 14px; letter-spacing: 0;
+  background: var(--btn-bg);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 6px 18px rgba(0,0,0,.35);
+  transition: transform .15s, box-shadow .2s, opacity .25s;
+}
+.drill-btn::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 34%, transparent), color-mix(in srgb, var(--c) 14%, transparent));
+  transition: width .6s cubic-bezier(.2, .8, .2, 1);
+}
+.drill-btn > * { position: relative; }
+.drill-btn:hover:not(:disabled) { filter: none; transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 10px 24px rgba(0,0,0,.45); }
+.drill-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.drill-btn .ico { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.drill-btn .lbl { font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+.drill-btn .sz { color: var(--muted); font-weight: 600; }
+.drill-btn .pct, .drill-btn .key { margin-left: auto; }
+.drill-btn .pct { display: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.drill-btn .key { font-size: 10.5px; font-weight: 700; color: #8d96a1; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 1px 5px; }
+.drill-btn:disabled { cursor: default; opacity: 1; }
+.drill-btn:disabled::before { width: var(--f, 0%); }
+.drill-btn:disabled .pct { display: block; }
+.drill-btn:disabled .key { display: none; }
+.drill-btn.expected { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 18px color-mix(in srgb, var(--c) 30%, transparent); }
+.drill-btn.given:not(.expected) { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+.drill-btn.given.expected { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 18px color-mix(in srgb, var(--c) 30%, transparent); }
+.drill-btn:disabled:not(.given):not(.expected) { opacity: .5; }
 .drill-next[hidden] { display: none; }
 /* Ligne « Voir la range » (petit écran) à gauche + « Suivant » à droite, même largeur. */
 .drill-nav { display: flex; gap: 8px; width: 100%; margin-top: 8px; }
@@ -894,24 +937,65 @@ body.drilling .hero-cards {
   transition: opacity .35s ease-in;
   pointer-events: none;
 }
-/* Cartes droites, côte à côte, jeu quatre couleurs : fond de la couleur de la carte (pique gris
-   foncé, cœur rouge, carreau bleu, trèfle vert), valeur et symbole en blanc sur une ligne en haut ;
-   le bas passe derrière la plaque. */
+/* Cartes du héros : blanches, droites, côte à côte, de toute la largeur de sa plaque ; valeur et
+   symbole côte à côte en haut, dans la couleur de la carte (quatre couleurs : pique noir, cœur
+   rouge, carreau bleu, trèfle vert) ; le bas passe derrière la plaque. */
+/* Cartes du héros : 90 % de la largeur de sa plaque (9em pendant le drill, sièges à .9em en 9max). */
+body.drilling .hero-cards { width: 8.1em; gap: .08em; }
+body.drilling .table.nine .hero-cards { width: 7.29em; }
 .hero-cards .drill-card {
-  font-size: 1.55em; width: 2.15em; height: 2.4em; border-radius: .14em;
-  display: flex; align-items: flex-start; justify-content: center; gap: .05em; padding-top: .1em;
-  background: #4a505b; color: #fff; border: .04em solid rgba(255,255,255,.22);
-  box-shadow: 0 .1em .35em rgba(0,0,0,.55);
+  flex: 1; font-size: 1.55em; height: 2.3em; border-radius: .14em;
+  display: flex; align-items: flex-start; justify-content: center; gap: .06em; padding-top: .1em;
+  background: linear-gradient(180deg, #ffffff, #f2f2ef); color: #141414;
+  border: .04em solid rgba(0,0,0,.3); box-shadow: 0 .1em .35em rgba(0,0,0,.55);
 }
-.hero-cards .drill-card.red { background: #d3302f; color: #fff; }
-.hero-cards .drill-card.blue { background: #2468d6; color: #fff; }
-.hero-cards .drill-card.green { background: #1f9a4b; color: #fff; }
-.hero-cards .drill-card b { font-size: 1em; font-weight: 800; line-height: 1.1; }
-.hero-cards .drill-card i { font-style: normal; font-size: .9em; line-height: 1.15; }
-.hero-cards.mucked { opacity: 0; }
-.hero-cards .drill-rng { position: absolute; left: calc(100% + .6em); top: 0; min-width: 0; padding: .35em .55em; border-radius: .5em; }
-.hero-cards .drill-rng small { font-size: .75em; }
-.hero-cards .drill-rng b { font-size: 1.5em; line-height: 1.1; }
+.hero-cards .drill-card.red { color: #d0202a; }
+.hero-cards .drill-card.blue { color: #1b5fc9; }
+.hero-cards .drill-card.green { color: #1e8a3e; }
+.hero-cards .drill-card b { font-size: 1.05em; font-weight: 800; line-height: 1.05; }
+.hero-cards .drill-card i { font-style: normal; font-size: .95em; line-height: 1.1; }
+/* Plaque du héros élargie pendant le drill, à la largeur de ses cartes. */
+body.drilling .seat.hero .plate { min-width: 9em; }
+.hero-cards .drill-card { transition: opacity .35s ease-in; }
+/* Nouvelle main : les deux cartes sortent ensemble de la plaque du héros, de bas en haut (le
+   découpage suit le déplacement, les cartes émergent de la ligne du milieu de la plaque) ;
+   départ décalé pour suivre le glissement des sièges (transition de .5s). */
+.hero-cards .drill-card.deal { animation: hero-deal .5s cubic-bezier(.2, .8, .2, 1) .2s both; }
+@keyframes hero-deal {
+  from { transform: translateY(100%); clip-path: inset(0 0 100% 0); }
+  to { transform: none; clip-path: inset(0); }
+}
+@media (prefers-reduced-motion: reduce) { .hero-cards .drill-card.deal { animation: none; } }
+/* Jetons du héros pendant le drill : le jeton (et non le groupe jeton + montant) centré sur sa main. */
+.bet.hero-bet { transform: translate(-.65em, -50%); }
+.hero-cards.mucked .drill-card { opacity: 0; }
+/* RNG : mini carré juste à droite de la plaque du héros (le bas des cartes = milieu de la plaque). */
+.hero-cards .drill-rng {
+  position: absolute; left: calc(100% + 1em); top: 100%; transform: translateY(-50%);
+  display: grid; place-items: center; min-width: 2.3em; height: 2.3em; padding: 0 .3em; border-radius: .45em;
+  background: #121317; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 .2em .6em rgba(0,0,0,.5);
+  color: #f2b134; font-weight: 800; font-size: 1em; font-variant-numeric: tabular-nums;
+}
+.hero-cards .drill-rng[hidden] { display: none; }
+
+/* Pendant le drill : pas d'encadré autour de la barre de décision, ni de titre du spot (le compteur
+   reste, discret) ; le message du verdict reste lu par les lecteurs d'écran mais n'est plus affiché
+   (les boutons le montrent). */
+body.drilling .panel, body.drilling .panel.drill-ok, body.drilling .panel.drill-mix, body.drilling .panel.drill-ko {
+  background: none; border-color: transparent; box-shadow: none;
+}
+body.drilling #spot-title { display: none; }
+body.drilling .drill-feedback {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+body.drilling .drill-nav { justify-content: center; gap: 24px; }
+body.drilling .drill-nav > button { flex: 0 1 auto; }
+body.drilling .drill-next, body.drilling .drill-range {
+  background: none; border: 0; font-size: 14px; padding: 10px 14px; border-radius: 8px; color: var(--text);
+}
+body.drilling .drill-range { color: var(--muted); }
+body.drilling .drill-next:hover, body.drilling .drill-range:hover,
+body.drilling .drill-next:focus-visible, body.drilling .drill-range:focus-visible { background: rgba(255,255,255,.05); color: var(--text); }
 
 /* Déroulant « Voir la range » : visible après la réponse, sur tous les écrans. */
 body.drilling.drill-answered .drill-range { display: block; }
@@ -922,19 +1006,56 @@ body.drilling.drill-answered .drill-range { display: block; }
   body.drilling main { max-width: 1440px; }
   /* Ligne Range / Suivant réservée avant la réponse : la table ne bouge pas quand elle apparaît. */
   body.drilling .drill-nav { min-height: 44px; }
-  body.drilling .table-wrap { flex: 1; min-height: 0; height: auto; container-type: size; }
+  /* Colonne : profils en ligne au-dessus de la table, table, puis (dans .range) la barre de
+     décision collée dessous ; la place libre reste au-dessus des profils. */
+  body.drilling .table-wrap {
+    flex: 1; min-height: 0; height: auto; container-type: size;
+    flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px;
+  }
   body.drilling .table {
-    --th: min(100cqh, calc((100cqw - 340px) / 2.2));
+    --th: min(calc(100cqh - 44px), calc((100cqw - 40px) / 2.2));
     height: var(--th); font-size: clamp(10px, calc(var(--th) * .042), 18px);
   }
+  body.drilling .profiles-ghost { display: none; }
+  body.drilling .profiles {
+    order: -1; width: auto; max-height: none; flex: none;
+    flex-direction: row; align-items: center; padding: 0; background: none; border: 0;
+  }
+  body.drilling .profiles h3 { display: none; }
+  body.drilling .profile-list { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  body.drilling .profile-list li { flex: none; }
+  /* Profils pendant le drill : même style que les boutons de décision (cartes sombres en relief),
+     bordure néon de la couleur du profil (--pc), allumée sur le profil actif ; les autres, non
+     cliquables pendant le drill, restent en retrait. */
+  body.drilling .profile-list button {
+    width: auto; height: 30px; padding: 0 14px; border-radius: 10px;
+    font-weight: 700; color: var(--muted); text-shadow: none; opacity: 1;
+    background: var(--btn-bg);
+    border: 1px solid color-mix(in srgb, var(--pc) 45%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 4px 12px rgba(0,0,0,.35);
+  }
+  body.drilling .profile-list button.active {
+    color: #fff; border-color: var(--pc);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 55%, transparent), 0 0 14px color-mix(in srgb, var(--pc) 45%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  body.drilling .profile-list button:not(.active):hover { opacity: 1; }
   body.drilling .range { flex: none; flex-direction: column; align-items: center; position: relative; }
   body.drilling .grid { display: none; }
-  body.drilling .panel { width: min(860px, 100%); max-height: none; overflow: visible; padding: 12px 18px; }
-  body.drilling .drill-panel { padding-top: 0; gap: 2px; }
-  /* Quatre réponses (BB vs BU) sur une seule ligne aussi : le panneau garde la même hauteur à
-     chaque question, la table ne change pas de taille. */
-  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) { display: flex; gap: 12px; }
-  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { padding: 12px 8px; }
+  /* Hauteur réservée pour deux rangées de réponses (BB vs BU en 2×2) : la barre garde la même
+     hauteur à chaque question, la table ne change jamais de taille ; contenu calé en haut. */
+  body.drilling .panel { width: min(760px, 100%); max-height: none; min-height: 196px; overflow: visible; padding: 0; }
+  body.drilling .drill-panel { padding-top: 0; gap: 6px; }
+  body.drilling .drill-actions:has(> .drill-btn:nth-child(4)) .drill-btn { padding: 12px 15px; }
+  /* Barre collée sous la table : remontée dans le bas vide du cadre de la table (sous la plaque du
+     héros), réponses en premier, ligne temps / EV dessous, compteur discret au-dessus à droite. */
+  /* Remontée moindre sur un écran peu haut (portable) : un petit espace reste entre la table et
+     les boutons (-14px en 737px de haut, -34px à partir de 1080px). */
+  body.drilling .range { margin-top: clamp(-34px, calc(29px - 5.83vh), -10px); }
+  body.drilling .panel { position: relative; }
+  body.drilling .panel-head { position: absolute; right: 0; top: -22px; margin: 0; }
+  body.drilling .drill-actions { order: 1; }
+  body.drilling .drill-meta { order: 2; }
   body.drilling .panel-head h2 { font-size: 18px; }
   body.drilling.drill-answered.show-range .grid {
     display: grid; position: absolute; z-index: 20; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%);

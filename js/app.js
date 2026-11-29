@@ -20,8 +20,8 @@
   // Bouton dealer pour chaque emplacement de siège (même ordre que SLOTS_BY_FORMAT) : à côté de la
   // plaque, hors de la ligne siège → centre où se posent les mises, et à droite des cartes du héros.
   const DEALER_BY_FORMAT = {
-    '6max': [[61, 74], [19, 72], [20, 27], [39, 22], [80, 27], [81, 72]],
-    '9max': [[61, 75], [30, 76], [15, 58], [17, 33], [28, 20], [72, 20], [83, 33], [86, 58], [70, 76]],
+    '6max': [[64, 74], [19, 72], [20, 27], [39, 22], [80, 27], [81, 72]],
+    '9max': [[64, 75], [30, 76], [15, 58], [17, 33], [28, 20], [72, 20], [83, 33], [86, 58], [70, 76]],
   };
 
   // Profils de joueurs à la table (voir CLAUDE.md), dans l'ordre du menu.
@@ -59,6 +59,13 @@
 
   const posIdx = (pos) => POSITIONS.indexOf(pos);
   const openSize = (pos) => (window.RANGES.open[pos] ? window.RANGES.open[pos].gto.size : 3);
+  // Taille du 3bet d'un joueur face à l'open `open` (BB) de `opener`, selon le tableau de sizing
+  // (SIZING_NOTES.threebet) : en position ×3, SB ×4, BB en 3bet liné (2x → 9, 2,5x → 11, 3x → 13 ;
+  // face à la SB ×3 : 2,5x → 7,5, 3x → 9, 3,5x → 10,5).
+  function threebetSize(pos, open, opener) {
+    if (pos === 'BB') return opener === 'SB' ? 3 * open : 4 * open + 1;
+    return (pos === 'SB' ? 4 : 3) * open;
+  }
 
   // Déduit le spot des actions des vilains :
   //   aucune action                       -> open
@@ -465,9 +472,13 @@
   function renderTable() {
     renderFelt();
     const heroIdx = posIdx(state.hero);
+    // Dernier vilain à avoir agi : tout joueur sans action assis avant lui (ou avant le héros) a
+    // foldé, ex. HJ ouvre, SB 3bet -> CO et BU ont foldé, la BB reste à parler.
+    const lastActIdx = Math.max(-1, ...Object.keys(state.villain).filter((p) => state.villain[p]).map(posIdx));
     const heroAct = heroAction(currentSpot());
     let pot = 0;
     let level = 1; // mise la plus haute en cours (BB)
+    let opener = null, reraised = false; // auteur de l'open ; open déjà relancé (3bet) ?
 
     // Parcours dans l'ordre de parole pour calculer les montants (call = suit, relance = x3).
     POSITIONS.forEach((pos, i) => {
@@ -481,15 +492,21 @@
       // Drill en défense vs 3bet : l'open du héros reste caché mais compte pour le montant du
       // 3bet et pour le pot.
       const hiddenOpen = hiddenHero && heroAct && Object.values(state.villain).includes('3bet') ? heroAct[1] : 0;
-      if (hiddenOpen) level = Math.max(level, hiddenOpen);
+      if (hiddenOpen) { level = Math.max(level, hiddenOpen); opener = pos; }
       if (isHero) {
         if (heroAct && !hiddenHero) [act, amt] = heroAct;
       } else if (state.villain[pos]) {
         act = state.villain[pos];
-        amt = act === 'call' ? level : act === 'limp' ? 1 : level <= 1 ? openSize(pos) : level * 3;
+        // Relance : open à la taille de la position, 3bet selon le tableau de sizing, au-delà ×3.
+        amt = act === 'call' ? level : act === 'limp' ? 1 : level <= 1 ? openSize(pos)
+          : reraised ? level * 3 : threebetSize(pos, level, opener);
       }
-      if (act) level = Math.max(level, amt);
-      const folded = !act && i < heroIdx;
+      if (act && amt > level) {
+        if (level > 1) reraised = true;
+        else opener = pos;
+        level = amt;
+      }
+      const folded = !act && !isHero && (i < heroIdx || i < lastActIdx);
 
       let bet = act ? amt : 0;
       let chipAct = act;
@@ -541,10 +558,11 @@
 
       const b = betEls[pos];
       // Mise du héros pendant le drill plus près du centre : ses cartes sont devant son siège.
-      const t = hiddenHero ? HERO_BET_T : 0.42;
+      const t = hiddenHero ? HERO_BET_T : y < 15 ? BET_T_TOP : BET_T;
       b.style.left = lerp(x, CENTER[0], t) + '%';
-      b.style.top = lerp(y, CENTER[1], t) + '%';
+      b.style.top = hiddenHero ? heroBetTop(y) : lerp(y, CENTER[1], t) + '%';
       b.classList.toggle('show', bet > 0);
+      b.classList.toggle('hero-bet', hiddenHero);
       b.querySelector('.chip').style.background = chipAct ? window.ACTIONS[chipAct].color : '';
       b.querySelector('.amt').textContent = fmt(bet);
     });
@@ -565,8 +583,18 @@
     tableLevel = level;
   }
 
-  // Position des jetons du héros pendant le drill (fraction du trajet siège → centre).
-  const HERO_BET_T = 0.62;
+  // Position des mises des vilains (fraction du trajet siège → centre), près de leur siège.
+  const BET_T = 0.36;
+  // Sièges du rang du haut (nord, y < 15 %) : mise plus avancée vers le centre, sinon elle colle au
+  // bord du tapis ; les sièges nord-est / nord-ouest gardent BET_T.
+  const BET_T_TOP = 0.48;
+  // Position des jetons du héros pendant le drill (fraction du trajet siège → centre, en largeur).
+  const HERO_BET_T = 0.5;
+  // … et en hauteur, juste au-dessus de ses cartes : ancrés sur elles (en em, comme les cartes)
+  // et non en % de la table, sinon ils les recouvrent quand la table rapetisse (écran de portable)
+  // alors que la taille des cartes est plafonnée. 5,3em du jeton (police .85em) = 4,5em de la table :
+  // haut des cartes (3,57em au-dessus du milieu de la plaque) + demi-jeton + un petit espace.
+  const heroBetTop = (y) => 'calc(' + y + '% - 5.3em)';
 
   // Mise la plus haute face au héros (montant d'un call, animation du drill).
   let tableLevel = 1;
@@ -1028,7 +1056,7 @@
     buildStrategy, heroOpenStrategy, background, render, renderTable, renderGrid, renderProfiles, hideMenu, setFormat,
     get POSITIONS() { return POSITIONS; },
     get tableLevel() { return tableLevel; },
-    HERO_BET_T,
+    HERO_BET_T, heroBetTop,
     drill: null,
   };
 

@@ -451,13 +451,24 @@
     $('#drill-feedback').className = 'drill-feedback';
     $('#drill-meta').textContent = '';
     clearDrillFx();
-    const cls = { '3bet': 'threebet', '4bet': 'fourbet', '3blin': 'threebet-lin', '3bpol': 'threebet-pol' };
     $('#drill-actions').innerHTML = drillQuestion.answers.map((a) =>
-      '<button class="drill-btn ' + (cls[a] || a) + '" type="button" data-answer="' + a + '">' +
-      answerLabel(a, drillQuestion).toUpperCase() +
-      (answerSizing(a, drillQuestion) ? ' <span class="sz">' + answerSizing(a, drillQuestion) + '</span>' : '') +
-      '</button>').join('');
+      '<button class="drill-btn" type="button" data-answer="' + a + '" style="--c:' + answerColor(a) + '">' +
+      (a === 'fold' ? ANSWER_ICONS.fold : a === 'call' ? ANSWER_ICONS.call : ANSWER_ICONS.raise) +
+      '<span class="lbl">' + answerLabel(a, drillQuestion).toUpperCase() + '</span>' +
+      (answerSizing(a, drillQuestion) ? '<span class="sz">' + answerSizing(a, drillQuestion) + '</span>' : '') +
+      '<span class="pct"></span><span class="key">' + answerKey(a) + '</span></button>').join('');
   }
+
+  // Barre de décision (cartes sombres façon Mobius) : couleur de l'action (fold en gris), icône,
+  // raccourci clavier (voir bindKeys : R = première relance, donc le 3b liné s'il y a deux variantes).
+  const answerColor = (a) => (a === 'fold' ? '#8b95a3' : window.ACTIONS[a].color);
+  const answerKey = (a) => ({ fold: 'F', call: 'C', '3blin': 'L', '3bpol': 'P' }[a] || 'R');
+  const svg = (paths) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
+  const ANSWER_ICONS = {
+    fold: svg('<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>'),
+    call: svg('<path d="M20 6 9 17l-5-5"/>'),
+    raise: svg('<path d="m6 15 6-6 6 6"/><path d="m6 20 6-6 6 6"/>'),
+  };
 
   const SUITS = [{ s: '♠', color: 'black' }, { s: '♥', color: 'red' }, { s: '♦', color: 'blue' }, { s: '♣', color: 'green' }];
 
@@ -489,14 +500,24 @@
     if (!drillQuestion) return;
     const rngEl = $('#drill-rng');
     rngEl.hidden = drillQuestion.rng == null;
-    if (drillQuestion.rng != null) rngEl.innerHTML = '<small>RNG</small><b>' + drillQuestion.rng + '</b>';
+    if (drillQuestion.rng != null) rngEl.textContent = drillQuestion.rng;
+    const deal = dealtQuestion !== drillQuestion;
+    dealtQuestion = drillQuestion;
     drillCards(drillQuestion.hand).forEach((c, i) => {
       const el = $('#drill-card-' + (i + 1));
-      // Valeur en grand, couleur en petit dessous (le fond de la carte donne la couleur, voir CSS).
+      // Valeur et symbole côte à côte, dans la couleur de la carte (classes red / blue / green).
       el.innerHTML = '<b>' + c.r + '</b><i>' + c.suit.s + '</i>';
       ['red', 'blue', 'green'].forEach((k) => el.classList.toggle(k, c.suit.color === k));
+      // Nouvelle main : les cartes sortent de la plaque du héros, de bas en haut (voir CSS), un
+      // peu après le début du glissement des sièges.
+      if (deal) {
+        el.classList.remove('deal');
+        void el.offsetWidth; // relance l'animation
+        el.classList.add('deal');
+      }
     });
   }
+  let dealtQuestion = null;
 
   function renderDrillScore() {
     // Numéro de la main en cours sur la série (ex. « 37/100 »), en haut à droite du panneau.
@@ -528,7 +549,7 @@
     drillSession.push({ q, action, verdict, dt, cost });
     // Ligne discrète sous le verdict : temps de réponse, EV GTO de la main, coût d'un fold à tort.
     $('#drill-meta').textContent = secs(dt) +
-      (ev != null ? ' · EV GTO de la main : ' + (ev > 0 ? '+' + bb(ev) : '≈ 0 bb') : '') +
+      (ev != null ? ' · EV ' + (ev > 0 ? '= +' + bb(ev) : '≈ 0 bb') : '') +
       (cost ? ' · fold à tort : −' + bb(cost) : '');
     drillAnswered = true;
     document.body.classList.add('drill-answered');
@@ -553,9 +574,12 @@
     feedback.className = 'drill-feedback ' + { ok: 'correct', mix: 'mixed', ko: 'wrong' }[verdict];
     const expected = q.rng != null ? [q.rngAnswer] : played;
     document.querySelectorAll('.drill-btn').forEach((b) => {
+      const f = q.freqs[b.dataset.answer] || 0;
       b.disabled = true;
       b.classList.toggle('given', b.dataset.answer === action);
       b.classList.toggle('expected', expected.includes(b.dataset.answer));
+      b.style.setProperty('--f', (f * 100).toFixed(1) + '%');
+      b.querySelector('.pct').textContent = Math.round(f * 100) + ' %';
     });
     animateHeroAnswer(action, q);
     $('.panel').classList.add('drill-' + verdict);
@@ -570,11 +594,11 @@
   }
 
   /* Animations de la réponse : jeton du héros vers la table (relance ou call, avec le montant),
-     cartes jetées vers le centre (fold ; rien sur un check). Le jeton reste posé jusqu'à la
+     cartes du héros en fondu (fold ; rien sur un check). Le jeton reste posé jusqu'à la
      question suivante. */
 
   function clearDrillFx() {
-    tableEl.querySelectorAll('.fx-bet, .fx-card').forEach((el) => el.remove());
+    tableEl.querySelectorAll('.fx-bet').forEach((el) => el.remove());
     $('.panel').classList.remove('drill-ok', 'drill-mix', 'drill-ko');
     $('#hero-cards').classList.remove('mucked');
   }
@@ -595,24 +619,12 @@
     const [x, y] = seatXY(q.hero);
     const place = (el, px, py) => { el.style.left = px + '%'; el.style.top = py + '%'; };
     if (a === 'fold') {
-      if (answerLabel(a, q) !== 'Fold') return; // check de la BB : pas de carte jetée
-      $('#hero-cards').classList.add('mucked'); // les cartes du héros partent au centre
-      [-1, 1].forEach((side) => {
-        const card = document.createElement('div');
-        card.className = 'fx-card';
-        card.style.setProperty('--rot', side * 8 + 'deg');
-        place(card, x + side * 1.2, y - 9);
-        tableEl.appendChild(card);
-        card.getBoundingClientRect(); // fixe la position de départ avant la transition
-        card.classList.add('go');
-        card.style.setProperty('--rot', side * 160 + 'deg');
-        place(card, lerp(x, CENTER[0], 0.75) + side * 3, lerp(y, CENTER[1], 0.75));
-        setTimeout(() => card.remove(), 800);
-      });
+      // Fold : les cartes du héros disparaissent en fondu (rien sur le check de la BB).
+      if (answerLabel(a, q) === 'Fold') $('#hero-cards').classList.add('mucked');
       return;
     }
     const bet = document.createElement('div');
-    bet.className = 'bet fx-bet';
+    bet.className = 'bet fx-bet hero-bet';
     bet.innerHTML = '<span class="chip"></span><span class="amt"></span>';
     bet.querySelector('.chip').style.background = window.ACTIONS[a].color;
     bet.querySelector('.amt').textContent = answerAmount(a, q);
@@ -624,7 +636,8 @@
     // au même endroit (plus près du centre que les vilains : les cartes du héros sont devant).
     const own = tableEl.querySelector('.bet[data-pos="' + q.hero + '"]');
     if (own) own.classList.remove('show');
-    place(bet, lerp(x, CENTER[0], R.HERO_BET_T), lerp(y, CENTER[1], R.HERO_BET_T));
+    bet.style.left = lerp(x, CENTER[0], R.HERO_BET_T) + '%';
+    bet.style.top = R.heroBetTop(y);
   }
 
   function nextDrillQuestion() {
