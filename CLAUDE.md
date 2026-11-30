@@ -88,3 +88,5 @@ Le menu ne montre que les profils qui ont une range pour le spot affiché (vs. r
 | `limp037` | vs. 0-37 (profil de limpeur SB, iso BB) | — |
 
 Dans `js/ranges.js`, chaque spot a une entrée par profil. Un profil absent n'apparaît pas dans le menu pour ce spot ; si c'était le profil choisi, la range `gto` est affichée si elle est définie pour ce spot, sinon la première range disponible (le choix revient sur les spots qui le définissent). Ne pas dupliquer une range identique à un autre profil : ne mettre que les profils qui diffèrent.
+
+HUD du vilain : un profil défini par des stats a un champ `hud` dans `PROFILES` (`js/app.js`) : les profils de limpeur (`limp528`, `limp050`, `limp0100`, `limp1660`, `limp037`) donnent PFR et Limp en %. Sur l'iso (consultation et drill), ces stats s'affichent en HUD sous la plaque du limpeur (classe `has-hud`, `.hud`), son action passe dessous ; pour un limpeur du rang du haut, sa mise avance un peu vers le centre (`HUD_BET_DT`). Les autres profils (reg, aggro, fish…) n'ont pas de HUD.
