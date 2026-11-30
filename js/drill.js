@@ -47,8 +47,23 @@
   // Def BB : quand le 3bet de la range n'est fait que de 3b liné et/ou 3b pola (ex. BB vs BU),
   // chaque variante présente a son propre bouton au lieu d'un « 3bet » unique.
   const BB_SPLIT_3BET = ['3blin', '3bpol'];
+  // Iso : quand « large » a sa propre taille (BB vs SB : iso mergé 4x et iso polarisé 7x), ce sont
+  // deux réponses distinctes, « Iso 4 » et « Iso 7 », au lieu d'un « Iso » unique.
+  const isoSplit = (spot) => !!(spot && spot.actions.large && spot.actions.iso && spot.sizes
+    && spot.sizes.large && spot.sizes.large !== spot.size);
+  // Taille de la réponse d'iso découpée (null sinon) ; q = question, ou réponse du journal (le spot
+  // est alors retrouvé dans RANGES).
+  function isoSplitSize(a, q) {
+    if (q.kind !== 'iso' || (a !== 'iso' && a !== 'large')) return null;
+    const spot = q.spot || (((window.RANGES.iso[q.hero] || {})[q.villain] || {})[q.profile]);
+    if (!isoSplit(spot)) return null;
+    return a === 'large' ? spot.sizes.large : spot.size;
+  }
   function drillAnswerSet(kind, spot) {
     const cfg = DRILL_KINDS[kind];
+    if (kind === 'iso' && isoSplit(spot)) {
+      return { answers: ['fold', 'large', 'iso'], groups: { large: ['large'], iso: ['iso'] } };
+    }
     if (kind === 'bbdef') {
       const threebets = THREEBET_ACTIONS.filter((a) => spot.actions[a]);
       if (threebets.length && threebets.every((a) => BB_SPLIT_3BET.includes(a))) {
@@ -65,8 +80,13 @@
   // Libellé d'une réponse : BB face à un limp ne folde pas, il checke ; libellés courts pour les
   // variantes de 3bet de la BB.
   const DRILL_ANSWER_LABELS = { '3blin': '3b liné', '3bpol': '3b pola' };
-  const answerLabel = (a, q) => (a === 'fold' && q.kind === 'iso' && q.hero === 'BB' ? 'Check'
-    : DRILL_ANSWER_LABELS[a] || window.ACTIONS[a].label);
+  // Iso découpé : la taille fait partie du libellé (« Iso 4 », « Iso 7 »).
+  function answerLabel(a, q) {
+    if (a === 'fold' && q.kind === 'iso' && q.hero === 'BB') return 'Check';
+    const isoSize = isoSplitSize(a, q);
+    if (isoSize != null) return 'Iso ' + fmt(isoSize);
+    return DRILL_ANSWER_LABELS[a] || window.ACTIONS[a].label;
+  }
 
   // Libellé avec le sizing de la relance (ex. « Raise 2,5 ») : taille propre à l'action (champ
   // « sizes » du spot) sinon « size », pour chaque action de la range regroupée sous la réponse ;
@@ -74,7 +94,7 @@
   // le 4bet all-in ajoute « AI ».
   function answerSizing(a, q) {
     const acts = (q.groups[a] || []).filter((x) => q.spot.actions[x]);
-    if (a === 'call' || !acts.length) return '';
+    if (a === 'call' || !acts.length || isoSplitSize(a, q) != null) return '';
     let sizes = [...new Set(acts.filter((x) => x !== 'jam')
       .map((x) => (q.spot.sizes && q.spot.sizes[x]) || q.spot.size))].sort((x, y) => x - y);
     sizes = sizes.length > 2 ? [fmt(sizes[0]) + '–' + fmt(sizes[sizes.length - 1])] : sizes.map(fmt);
@@ -463,17 +483,22 @@
     $('#drill-meta').textContent = '';
     clearDrillFx();
     $('#drill-actions').innerHTML = drillQuestion.answers.map((a) =>
-      '<button class="drill-btn" type="button" data-answer="' + a + '" style="--c:' + answerColor(a) + '">' +
+      '<button class="drill-btn" type="button" data-answer="' + a + '" data-key="' + answerKey(a, drillQuestion) + '" style="--c:' + answerColor(a) + '">' +
       (a === 'fold' ? ANSWER_ICONS.fold : a === 'call' ? ANSWER_ICONS.call : ANSWER_ICONS.raise) +
       '<span class="lbl">' + answerLabel(a, drillQuestion).toUpperCase() + '</span>' +
       (answerSizing(a, drillQuestion) ? '<span class="sz">' + answerSizing(a, drillQuestion) + '</span>' : '') +
-      '<span class="pct"></span><span class="key">' + answerKey(a) + '</span></button>').join('');
+      '<span class="pct"></span><span class="key">' + answerKey(a, drillQuestion) + '</span></button>').join('');
   }
 
   // Barre de décision (cartes sombres façon Mobius) : couleur de l'action (fold en gris), icône,
   // raccourci clavier (voir bindKeys : R = première relance, donc le 3b liné s'il y a deux variantes).
   const answerColor = (a) => (a === 'fold' ? '#8b95a3' : window.ACTIONS[a].color);
-  const answerKey = (a) => ({ fold: 'F', call: 'C', '3blin': 'L', '3bpol': 'P' }[a] || 'R');
+  // Raccourci : F, C, L, P ; iso découpé : la taille (4, 7) ; autres relances : R.
+  function answerKey(a, q) {
+    const isoSize = isoSplitSize(a, q);
+    if (isoSize != null && isoSize < 10) return String(Math.round(isoSize));
+    return { fold: 'F', call: 'C', '3blin': 'L', '3bpol': 'P' }[a] || 'R';
+  }
   const svg = (paths) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
   const ANSWER_ICONS = {
     fold: svg('<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>'),
@@ -1123,16 +1148,14 @@
         e.preventDefault();
         nextDrillQuestion();
       }
-      // Raccourcis de réponse : F = fold (check de la BB sur l'iso), C = call, R = relance (raise / 3bet / 4bet / squeeze / iso ;
-      // la première proposée, donc le 3b liné quand la BB a deux variantes), L = 3b liné, P = 3b pola.
-      const key = e.key.toLowerCase();
-      if (['f', 'c', 'r', 'l', 'p'].includes(key) && !drillAnswered && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey
-        && $('#stats-modal').hidden) {
-        const btn = [...document.querySelectorAll('#drill-actions .drill-btn')].find((b) => {
-          const a = b.dataset.answer;
-          return key === 'f' ? a === 'fold' : key === 'c' ? a === 'call' : key === 'l' ? a === '3blin'
-            : key === 'p' ? a === '3bpol' : a !== 'fold' && a !== 'call';
-        });
+      // Raccourcis de réponse : la touche affichée sur le bouton (data-key : F = fold ou check de la BB
+      // sur l'iso, C = call, L = 3b liné, P = 3b pola, 4 / 7 = iso découpé BB vs SB, R = relance) ; R
+      // marche toujours et prend la première relance proposée (3b liné, iso 4).
+      const key = e.key.toUpperCase();
+      if (!drillAnswered && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && $('#stats-modal').hidden) {
+        const btns = [...document.querySelectorAll('#drill-actions .drill-btn')];
+        const btn = btns.find((b) => b.dataset.key === key)
+          || (key === 'R' && btns.find((b) => b.dataset.answer !== 'fold' && b.dataset.answer !== 'call'));
         if (btn) { e.preventDefault(); answerDrill(btn.dataset.answer); }
       }
     });
