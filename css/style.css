@@ -499,7 +499,7 @@ body.stats-open { overflow: hidden; }
   /* Jamais plus haut que la table, sinon la grille et les notes descendent (5 ou 6 profils). */
   max-height: 100%;
   /* Sans cadre ni titre : seulement la liste des boutons de profil. */
-  display: flex; flex-direction: column; justify-content: center;
+  display: flex; flex-direction: column;
 }
 /* Clone invisible de .profiles côté gauche pour que .table reste centré malgré le panneau de droite. */
 .profiles-ghost { visibility: hidden; pointer-events: none; }
@@ -1025,7 +1025,6 @@ body.drilling.drill-answered .drill-range { display: block; }
     order: -1; width: auto; max-height: none; flex: none;
     flex-direction: row; align-items: center; padding: 0; background: none; border: 0;
   }
-  body.drilling .profiles h3 { display: none; }
   body.drilling .profile-list { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px; }
   body.drilling .profile-list li { flex: none; }
   /* Profils pendant le drill : même style que les boutons de décision (cartes sombres en relief),
@@ -1216,4 +1215,3 @@ body.drilling.drill-answered .drill-range { display: block; }
   }
   body.drilling.drill-answered.show-range .panel-main { visibility: visible; }
 }
-                                                                                                                                                                                                
