@@ -806,12 +806,14 @@
   function open() {
     load();
     $('#stats-modal').hidden = false;
+    document.body.classList.add('stats-open');
     render();
   }
 
   function close() {
     hideTip();
     $('#stats-modal').hidden = true;
+    document.body.classList.remove('stats-open');
   }
 
   function setTab(tab) {

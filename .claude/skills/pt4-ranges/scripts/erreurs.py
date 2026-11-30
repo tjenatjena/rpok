@@ -1,5 +1,5 @@
 """Inventaire des erreurs préflop du héros (base PT4) par position et par spot, main par main, par rapport
-aux références : chart vs. reg (MC26+W25 vs. reg.rm) pour l'open, le 3bet, la défense BB et la défense vs 3bet ;
+aux références : chart vs. reg (NL50.rm) pour l'open, le 3bet, la défense BB et la défense vs 3bet ;
 GTO Wizard NL50 pour la défense vs 4bet ; ranges du site (js/ranges.js) pour le squeeze (gto) et l'iso (profil 5-28).
 
 Pour chaque spot : mains jouées alors que la référence folde (« joue en trop »), mains foldées alors qu'elle
@@ -91,8 +91,8 @@ ACT = {'face_open': ('3bet', 'call'), 'face_3b': ('4bet', 'call'), 'face_4b': ('
 
 
 def references(site):
-    ref = A.references('MC26+W25 vs. reg.rm'); H = ref['chart_hands']
-    ch = A.load_rm('MC26+W25 vs. reg.rm'); gw = A.load_rm('NL50GTOWiz.rm')
+    ref = A.references('NL50.rm'); H = ref['chart_hands']
+    ch = A.load_rm('NL50.rm'); gw = A.load_rm('GTOW.rm')
     out = {}
     for k, v in H.items():
         parts = k.split('|')

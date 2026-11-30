@@ -1,4 +1,4 @@
-/* Généré par tools/extract_ev.py depuis rm/preflop/NL50GTOWiz.rm (6-max NL50) et
+/* Généré par tools/extract_ev.py depuis rm/preflop/GTOW.rm (6-max NL50) et
    rm/preflop/Live_GTO.rm (opens UTG à UTG2, 9-max live) : ne pas modifier à la main.
    EV GTO Wizard de chaque main (bb) par rapport au fold, mains à EV nulle omises.
    open[héros], threebet[héros][ouvreur] (BB = défense BB), vs3bet[héros][3betteur]. */

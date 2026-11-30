@@ -7,7 +7,7 @@ meilleure action, 0 pour une main mixte indifférente ou foldée. Seules les EV 
 gardées (arrondies à 0,01).
 
 Correspondance avec les spots du site :
-  NL50GTOWiz.rm  Opening/<héros>               -> open[héros]            (LJ à SB)
+  GTOW.rm  Opening/<héros>               -> open[héros]            (LJ à SB)
                  3Bet/<héros>/vs. <ouvreur>     -> threebet[héros][ouvreur]
                  Défense BB/vs. <ouvreur>       -> threebet[BB][ouvreur]
                  Défense vs. 3b/<héros>/vs. <3betteur> -> vs3bet[héros][3betteur]
@@ -55,7 +55,7 @@ def vs(name):
 
 
 ev = {'open': {}, 'threebet': {}, 'vs3bet': {}}
-for folders, tab, labels in tabs(os.path.join(PREFLOP, 'NL50GTOWiz.rm')):
+for folders, tab, labels in tabs(os.path.join(PREFLOP, 'GTOW.rm')):
     top = folders[0] if folders else ''
     if top == 'Opening':
         ev['open'][tab] = evs(labels)
@@ -70,7 +70,7 @@ for folders, tab, labels in tabs(os.path.join(PREFLOP, 'Live_GTO.rm')):
         ev['open'][tab] = evs(labels)
 
 lines = [
-    '/* Généré par tools/extract_ev.py depuis rm/preflop/NL50GTOWiz.rm (6-max NL50) et',
+    '/* Généré par tools/extract_ev.py depuis rm/preflop/GTOW.rm (6-max NL50) et',
     '   rm/preflop/Live_GTO.rm (opens UTG à UTG2, 9-max live) : ne pas modifier à la main.',
     '   EV GTO Wizard de chaque main (bb) par rapport au fold, mains à EV nulle omises.',
     '   open[héros], threebet[héros][ouvreur] (BB = défense BB), vs3bet[héros][3betteur]. */',

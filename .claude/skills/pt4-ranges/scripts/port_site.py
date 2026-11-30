@@ -1,5 +1,7 @@
-"""Reporte les ranges vs. reg de rm/preflop/MC26+W25 vs. reg.rm dans js/ranges.js (profil gto) :
-opens LJ à SB, 3bet (callfish en marque), défense BB (3bpol / 3blin / call), défense vs 3bet (4bet / 4betlight / call).
+"""Reporte les ranges de rm/preflop/NL50.rm dans js/ranges.js :
+profil gto : opens LJ à SB, 3bet (callfish en marque), défense BB (3bpol / 3blin / call), défense vs 3bet (4bet / 4betlight / call),
+squeeze (squeeze / call / callwhale) ;
+iso : profils limp528 / limp050 de HJ à SB et BB vs IP, limp0100 / limp1660 / limp037 en BB vs SB (dossier Iso).
 Usage : python -I -X utf8 .claude/skills/pt4-ranges/scripts/port_site.py [--write]  (sans --write : aperçu)
 """
 import json, os, re, sys
@@ -44,7 +46,7 @@ def notation(d):
 
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')) + '/'
-ch = json.load(open(ROOT + 'rm/preflop/MC26+W25 vs. reg.rm', encoding='utf-8'))
+ch = json.load(open(ROOT + 'rm/preflop/NL50.rm', encoding='utf-8'))
 C, R = ch['categories'], ch['ranges']
 
 
@@ -70,9 +72,9 @@ def notes_of(desc):
 def key(a): return f"'{a}':" if a[0].isdigit() else f'{a}:'
 
 
-def block(ind, size, actions, extra=None, notes=None):
+def block(ind, size, actions, extra=None, notes=None, prof='gto'):
     p = ' ' * ind
-    L = [f'{p}gto: {{', f'{p}  size: {size:g},']
+    L = [f'{p}{prof}: {{', f'{p}  size: {size:g},']
     for k, v in (extra or {}).items(): L.append(f'{p}  {k}: {v},')
     if notes:
         L.append(f'{p}  notes: [')
@@ -123,6 +125,47 @@ for i, o in enumerate(OPENERS):
         ENTRIES.append(('vs3bet', o, t, 8, block(8, size, [('4bet', val), ('4betlight', light), ('call', cal)],
                                                  notes=NOTES[('Défense 3Bet', o, f'vs. {t}')])))
 
+
+
+def bb(a):
+    """Sizing en bb lu dans le nom de l'action, ex. « Iso (3,5bb) » -> 3.5."""
+    return float(re.search(r'\(([\d,.]+)bb\)', a).group(1).replace(',', '.'))
+
+
+def acts(d, rules):
+    """Regroupe les actions de l'onglet : rules = [(clé site, test sur le nom RM)], la première règle qui matche gagne ;
+    le reste (Fold) est ignoré. Retourne (actions dans l'ordre des règles, {clé site: sizing lu dans le nom})."""
+    out = {k: {} for k, _ in rules}; sizes = {}
+    for h, x in d.items():
+        for a, f in x.items():
+            k = next((k for k, test in rules if test(a)), None)
+            if k is None: continue
+            out[k][h] = out[k].get(h, 0) + f
+            if '(' in a and 'bb)' in a: sizes[k] = bb(a)
+    return [(k, out[k]) for k, _ in rules], sizes
+
+
+# Squeeze (dossier Squeeze de NL50.rm, repris de Kill Tilt) : profil gto, (héros, ouvreur, caller) -> onglet.
+SQUEEZE_RULES = [('squeeze', lambda a: a.startswith('Squeeze')), ('call', lambda a: a == 'Call'),
+                 ('callwhale', lambda a: 'baleine' in a)]
+SQUEEZE = {}   # (héros, ouvreur, caller) -> texte du bloc gto
+for spot, t in [(('BU', 'LJ', None), 'BU vs. LJ + HJ / CO'), (('BU', 'HJ', 'CO'), 'BU vs. HJ + CO'),
+                (('SB', 'CO', 'BU'), 'SB vs. CO + BU'), (('BB', 'CO', 'BU'), 'BB vs. CO + BU')]:
+    a, s = acts(tab('Squeeze', t), SQUEEZE_RULES)
+    SQUEEZE[spot] = (a, s['squeeze'])
+
+# Iso (dossier Iso de NL50.rm, repris de Kill Tilt) : profils limp528 (vs. 5-28) et limp050 (vs. 0-50) par héros,
+# et BB vs SB par profil de limpeur (Iso (7bb) = iso, Iso petit (4bb) = large, affiché avec son sizing).
+ISO_RULES = [('iso', lambda a: a.startswith('Iso') and 'petit' not in a), ('large', lambda a: a.startswith('Large') or 'petit' in a)]
+ISO = {}       # nom de la constante JS -> texte de son corps
+for const, t in [('ISO_HJ', 'HJ'), ('ISO_CO', 'CO'), ('ISO_BU', 'BU'), ('ISO_SB', 'SB'), ('ISO_BB_VS_IP', 'BB vs. IP')]:
+    ISO[const] = ''.join(block(2, s['iso'], a, prof=prof) for prof, fold in [('limp528', 'vs. 5-28'), ('limp050', 'vs. 0-50')]
+                         for a, s in [acts(tab('Iso', fold, t), ISO_RULES)])
+ISO_BB_SB = ''
+for prof, t in [('limp0100', 'vs. 0-100'), ('limp1660', 'vs. 16-60'), ('limp037', 'vs. 0-37')]:
+    a, s = acts(tab('Iso', 'BB vs. SB', t), ISO_RULES)
+    ISO_BB_SB += block(6, s['iso'], a, {'sizes': f"{{ large: {s['large']:g} }}"}, prof=prof)
+
 src = open(ROOT + 'js/ranges.js', encoding='utf-8').read()
 
 
@@ -143,8 +186,32 @@ for section, hero, vil, ind, text in ENTRIES:
     else:
         g1 = src.index(f'\n{p}}},\n', g0) + len(f'\n{p}}},\n')
         src = src[:g0 + 1] + text + src[g1:]
+
+
+def body(s, opening, closing, text):
+    """Remplace le contenu entre `opening` et `closing` (première occurrence après opening)."""
+    a = s.index(opening) + len(opening); b = s.index(closing, a)
+    return s[:a] + text + s[b:]
+
+
+for (hero, op, ca), (a, size) in SQUEEZE.items():
+    if ca is None:   # BU vs LJ : objet partagé pour les callers HJ et CO
+        src = body(src, 'const SQUEEZE_BU_VS_EARLY = {\n', '};\n', block(2, size, a))
+        continue
+    s0, s1 = span(src, '\n  squeeze: {\n', 0, len(src), '\n  },\n')
+    h0, h1 = span(src, f'\n    {hero}: {{\n', s0, s1, '\n    },\n')
+    o0, o1 = span(src, f'\n      {op}: {{\n', h0, h1, '\n      },\n')
+    c0, c1 = span(src, f'\n        {ca}: {{\n', o0, o1, '\n        },\n')
+    g0 = src.index('\n          gto: {\n', c0, c1); g1 = src.index('\n          },\n', g0) + len('\n          },\n')
+    src = src[:g0 + 1] + block(10, size, a) + src[g1:]
+for const, text in ISO.items():
+    src = body(src, f'const {const} = {{\n', '};\n', text)
+i0 = src.index('window.RANGES.iso = {')
+b0 = src.index('\n  BB: {\n', i0)
+s0 = src.index('\n    SB: {\n', b0) + len('\n    SB: {\n')
+src = src[:s0] + ISO_BB_SB + src[src.index('\n    },\n', s0) + 1:]
 if '--write' in sys.argv:
     open(ROOT + 'js/ranges.js', 'w', encoding='utf-8', newline='').write(src)
-    print(len(ENTRIES), 'blocs gto écrits')
+    print(len(ENTRIES) + len(SQUEEZE), 'blocs gto écrits, iso :', len(ISO) * 2 + 3, 'blocs')
 else:
     print(ENTRIES[0][4], ENTRIES[5][4], ENTRIES[-12][4], ENTRIES[-1][4], sep='\n')

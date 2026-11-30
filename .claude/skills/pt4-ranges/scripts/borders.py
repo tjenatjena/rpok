@@ -62,7 +62,7 @@ def dominators(h):
 
 
 def gtow_open(gw, p):
-    t = A.tab_of(gw, ['Opening', p]); raw = A.load_rm('NL50GTOWiz.rm')
+    t = A.tab_of(gw, ['Opening', p]); raw = A.load_rm('GTOW.rm')
     C = raw['categories']; node = C[next(k for k in C['root']['children'] if C[k]['name'] == 'Opening')]
     tab = next(node['tabs'][x] for x in node['tabList'] if node['tabs'][x]['name'] == p)
     g = {h: sum(f for a, f in x.items() if A.bucket(a) == 'r') for h, x in t.items()}
@@ -107,7 +107,7 @@ def main():
     hero = a.hero or A.query("""select p.player_name from cash_hand_player_statistics s join player p on p.id_player = s.id_player
                                 group by 1 order by count(*) desc limit 1""")[0]['player_name']
     global REF
-    REF = A.references('MC26+W25 vs. reg.rm')
+    REF = A.references('NL50.rm')
     data = {'face_open': A.query(A.Q['face_open'], hero=hero, since='1900-01-01', stakes=a.stakes_field, parlim='0'),
             'open': [], 'face_3b': [], 'face_4b': []}
     st = A.collect(data)
@@ -116,7 +116,7 @@ def main():
         sum(case when flg_p_open then amt_expected_won / amt_bb else 0 end) ev,
         sum(case when flg_p_open then (amt_expected_won / amt_bb) ^ 2 else 0 end) ev2
         from s {A.HC} where who = 'hero' and flg_p_open_opp group by 1, 2""", hero=hero, since='1900-01-01', stakes=a.stakes_hero, parlim='0')
-    gw, kt, ch = A.load_rm('NL50GTOWiz.rm'), A.load_rm('Masterclass KT 2026.rm'), A.load_rm('MC26+W25 vs. reg.rm')
+    gw, kt, ch = A.load_rm('GTOW.rm'), A.load_rm('Masterclass KT 2026.rm'), A.load_rm('NL50.rm')
     G = {p: gtow_open(gw, p) for p in POS}
     hands = A.all_hands()
     L = [f'# Borders des opens — {datetime.date.today().isoformat()}', '',

@@ -113,7 +113,7 @@ def main():
             '\n'.join(head + ['Couleur et label = EV par open de la famille de la main ; fréquence de la case = ta fréquence d\'open',
                               f'Bordure grise : famille dont la marge d\'erreur à 95 % dépasse ± {LOW_CI:g} bb{sb}', 'Familles (EV ± marge à 95 %) :']
                              + lines + [filt]))
-    ref = A.load_rm('MC26+W25 vs. reg.rm')
+    ref = A.load_rm('NL50.rm')
     C = {'root': {'children': [ID('opens'), ID('familles')]},
          ID('opens'): {'name': 'Main par main', 'tabList': list(hand_tabs), 'tabs': hand_tabs},
          ID('familles'): {'name': 'Par famille', 'tabList': list(fam_tabs), 'tabs': fam_tabs}}

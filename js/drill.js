@@ -15,8 +15,11 @@
 
   // Modes du menu Drill ; 'all' mélange au hasard les questions des autres modes, 'leaks' (Mes
   // fuites) reprend les mains ratées en répétition espacée puis les spots les plus faibles.
+  // 'allreg' mélange aussi tous les types, en vs. reg seulement, plus l'iso (tous ses profils, l'iso
+  // n'ayant pas de vs. reg) ; « direct » : lancé d'un clic, sans sous-menu de profils.
   const DRILL_MODES = [
     { id: 'all', label: 'ALL' },
+    { id: 'allreg', label: 'ALL vs reg + Iso', direct: true },
     { id: 'leaks', label: 'Mes fuites' },
     { id: 'open', label: 'Open' },
     { id: 'threebet', label: '3b' },
@@ -212,8 +215,12 @@
     renderProfiles();
   }
 
-  // Types de question d'un mode du menu ('all' et 'leaks' = tous).
-  const drillKinds = (mode) => (mode === 'all' || mode === 'leaks' ? Object.keys(DRILL_KINDS) : [mode]);
+  // Types de question d'un mode du menu ('all', 'allreg' et 'leaks' = tous).
+  const drillKinds = (mode) => (['all', 'allreg', 'leaks'].includes(mode) ? Object.keys(DRILL_KINDS) : [mode]);
+
+  // Profils acceptés pour un type de question : ids (sous-menu ou verrou) s'il y en a, sinon en
+  // 'allreg' vs. reg seulement, sauf l'iso (tous profils).
+  const kindProfileIds = (mode, kind, ids) => (ids || mode !== 'allreg' ? ids : kind === 'iso' ? null : ['gto']);
 
   // Profils proposés dans le sous-menu d'un mode : ceux qui ont au moins une range interrogeable.
   function drillProfiles(mode) {
@@ -222,17 +229,19 @@
 
   function newDrillQuestion() {
     let ids = drillProfileIds(state.drillProfile || state.drillProfileLock);
-    let kinds = drillKinds(state.drill).filter((k) => drillSituationsFor(k, ids).length);
+    const playable = () => drillKinds(state.drill).filter((k) => drillSituationsFor(k, kindProfileIds(state.drill, k, ids)).length);
+    let kinds = playable();
     // Verrous devenus impossibles à satisfaire (ex. changement de format) : on les libère.
     if (!kinds.length) {
       state.drillHero = state.drillVillain = state.drillProfileLock = null;
       ids = drillProfileIds(state.drillProfile);
-      kinds = drillKinds(state.drill).filter((k) => drillSituationsFor(k, ids).length);
+      kinds = playable();
     }
     if (state.drill === 'leaks' && newLeakQuestion(ids, kinds)) return;
     const kind = pick(kinds);
-    const { hero, villain, byProfile } = pick(drillSituationsFor(kind, ids));
-    const profile = pick(PROFILES.map((p) => p.id).filter((id) => byProfile[id] && (!ids || ids.includes(id))));
+    const kindIds = kindProfileIds(state.drill, kind, ids);
+    const { hero, villain, byProfile } = pick(drillSituationsFor(kind, kindIds));
+    const profile = pick(PROFILES.map((p) => p.id).filter((id) => byProfile[id] && (!kindIds || kindIds.includes(id))));
     setQuestion(kind, hero, villain, byProfile, profile, null);
   }
 
@@ -886,9 +895,16 @@
       b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
       return b;
     };
-    DRILL_MODES.forEach(({ id, label }) => {
+    DRILL_MODES.forEach(({ id, label, direct }) => {
       const item = document.createElement('div');
       item.className = 'drill-item';
+      if (direct) {
+        const head = button(label, () => setDrill(id));
+        head.className = 'drill-mode direct';
+        item.appendChild(head);
+        menu.appendChild(item);
+        return;
+      }
       const head = button(label, () => {
         const wasOpen = item.classList.contains('open');
         closeDrillSubmenus();

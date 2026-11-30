@@ -18,7 +18,7 @@ python -I -X utf8 .claude/skills/pt4-ranges/scripts/analyse.py [--since AAAA-MM-
 - `--stakes` filtre les limites (regex sur le nom PT4, ex. `0\.10|0\.25`), `--since` les mains récentes, `--par-limite` sépare les limites. Par défaut tout est agrégé : préciser à l'utilisateur que le field de NL2–NL10 n'est pas celui de NL50.
 - Sortie : `analyse-pt4/AAAA-MM-JJ/rapport.md` + `stats.json` (dossier non versionné : il contient le pseudo du héros). Durée ~30 s.
 
-Le rapport contient, pour chaque spot, le field (tous les vilains, puis Reg / Fish), GTO Wizard (`rm/preflop/NL50GTOWiz.rm`), le chart (`rm/preflop/MC26+W25 vs. reg.rm`) et le héros :
+Le rapport contient, pour chaque spot, le field (tous les vilains, puis Reg / Fish), GTO Wizard (`rm/preflop/GTOW.rm`), le chart (`rm/preflop/NL50.rm`) et le héros :
 - opens (RFI) et limp du field par position ;
 - face à un open sans caller : relance / call par couple ouvreur × répondant ;
 - ouvreur face au 3bet : fold / call / 4bet ; 3betteur face au 4bet ;
@@ -54,14 +54,14 @@ Inventaire de ses erreurs préflop : `python -I -X utf8 .claude/skills/pt4-range
 | Le field ouvre plus large que GTOW depuis une position | Défendre / 3better plus large contre elle, surtout en value |
 | Le héros s'écarte du chart | Soit le chart doit suivre (écart voulu et rentable), soit c'est à travailler au drill (mode et spot correspondants sur le site) : poser la question à l'utilisateur |
 
-Pour choisir les combos : fréquences et EV de GTO Wizard (`labels` des onglets de `NL50GTOWiz.rm`), couches Kill Tilt (`Masterclass KT 2026.rm`, non versionné), et les préférences de l'utilisateur : ranges faciles à retenir (bordures nettes, ex. « A2–A4 puis K5–K7 »), couverture de board, bluffs As progressifs selon la position, mains EV 0 laissées à son choix.
+Pour choisir les combos : fréquences et EV de GTO Wizard (`labels` des onglets de `GTOW.rm`), couches Kill Tilt (`Masterclass KT 2026.rm`, non versionné), et les préférences de l'utilisateur : ranges faciles à retenir (bordures nettes, ex. « A2–A4 puis K5–K7 »), couverture de board, bluffs As progressifs selon la position, mains EV 0 laissées à son choix.
 
 ## 4. Proposer, puis appliquer seulement après validation
 
 - Proposition par spot : la stat qui la justifie (valeur, n, référence), le changement, le % de range avant → après, les combos ajoutés / retirés et pourquoi. Ne rien modifier sans accord.
-- Appliquer dans `rm/preflop/MC26+W25 vs. reg.rm` par script Python (JSON minifié `separators=(',', ':')`, `ensure_ascii=False`, UTF-8 sans BOM, `newline=''`), après une sauvegarde dans le scratchpad. Demander à l'utilisateur de fermer le fichier dans Range Manager avant (Range Manager réécrit sa version en mémoire et a déjà écrasé des modifications) et de le recharger après.
+- Appliquer dans `rm/preflop/NL50.rm` par script Python (JSON minifié `separators=(',', ':')`, `ensure_ascii=False`, UTF-8 sans BOM, `newline=''`), après une sauvegarde dans le scratchpad. Demander à l'utilisateur de fermer le fichier dans Range Manager avant (Range Manager réécrit sa version en mémoire et a déjà écrasé des modifications) et de le recharger après.
 - Vérifier ensuite : aucune main au-dessus de 100 %, opens emboîtés LJ ⊂ HJ ⊂ CO ⊂ BU, défense vs 3bet incluse dans la range d'open, noms d'actions avec sizing intacts.
-- Le site (`js/ranges.js`) n'est mis à jour que si l'utilisateur le demande : `python -I -X utf8 .claude/skills/pt4-ranges/scripts/port_site.py --write` reporte tout le profil vs. reg du fichier `.rm` (profil `gto` du site).
+- Le site (`js/ranges.js`) n'est mis à jour que si l'utilisateur le demande : `python -I -X utf8 .claude/skills/pt4-ranges/scripts/port_site.py --write` reporte tout le profil vs. reg du fichier `.rm` (profil `gto` du site : open, 3bet, défense BB, défense vs 3bet, squeeze) et les ranges iso (dossier Iso : vs. 5-28 → `limp528`, vs. 0-50 → `limp050`, BB vs. SB → `limp037` / `limp1660` / `limp0100`).
 
 ## 5. Garder la trace
 

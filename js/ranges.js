@@ -31,7 +31,7 @@
  *   squeeze  : RANGES.squeeze[héros][ouvreur][caller][profil] (un vilain ouvre, un autre call, avant le héros)
  * "size" = taille de la relance du héros en BB (open, 3bet, 4bet ou squeeze).
  * "notes" (facultatif) = lignes affichées dans l'encart de notes du panneau (profil gto, reprises des
- * descriptions des onglets de MC26+W25 vs. reg.rm par .claude/skills/pt4-ranges/scripts/port_site.py).
+ * descriptions des onglets de NL50.rm par .claude/skills/pt4-ranges/scripts/port_site.py).
  * '5bet' (dans threebet) = main 3bet puis 5bet all-in face à un 4bet ; à placer avant '3bet'.
  * Les actions sont appliquées dans l'ordre : une main à "AQs:0.5" en 3bet puis "AQs" en call
  * est 3bet 50 % / call 50 %.
@@ -74,21 +74,20 @@ window.MARKS = {
   callfish: { label: 'Call si fish en blinde', color: '#2ec4b6' },
 };
 
-// BU face à un open LJ et un call (HJ ou CO) : chart « BU vs Early ».
+// BU face à un open LJ et un call (HJ ou CO) : onglet « BU vs. LJ + HJ / CO ».
 const SQUEEZE_BU_VS_EARLY = {
   gto: {
     size: 13,
     actions: {
-      squeeze:   'QQ+, AKs, AKo, AQo, A5s, A4s, JJ:0.5, AQs:0.5, AJs:0.5, ATs:0.5, KQs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, ' +
-                 'KQo:0.5, 76s:0.5, 65s:0.5',
-      callwhale: 'JJ-66, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs',
+      squeeze: 'QQ+, AKs, A5s-A4s, AQo+, AQs:0.5, AJs:0.5, ATs:0.5, KQs:0.5, KJs:0.5, KTs:0.5, KQo:0.5, QJs:0.5, JJ:0.5, 76s:0.5, 65s:0.5',
+      callwhale: 'TT-66, QTs, JTs, AQs:0.5, AJs:0.5, ATs:0.5, KQs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, JJ:0.5',
     },
   },
 };
 
 window.RANGES = {
   // Profil gto (vs. reg) de LJ à SB, 3bet, défense BB et défense vs 3bet : repris de
-  // rm/preflop/MC26+W25 vs. reg.rm (retravaillé à la main, ajusté avec la base PT4 du 28/11/2026).
+  // rm/preflop/NL50.rm (retravaillé à la main, ajusté avec la base PT4 du 28/11/2026).
   // Opens aggro / fish repris de MC26+W25.rm (fusion Kill Tilt × GTO Wizard NL50, une main présente
   // d'un seul côté est à 50 % ; aggro : vs aggro KT vs EV ≥ 0,05 ; fish : vs nit KT vs toute main
   // ouverte par GTOW, à plus de 25 % en LJ, HJ et CO). UTG, UTG1 et UTG2 n'existent qu'en 9-max ; LJ à SB servent aux deux formats.
@@ -1406,7 +1405,8 @@ window.RANGES = {
         },
       },
     },
-  },  // Squeeze : un vilain ouvre, un autre call, puis le héros relance.
+  },  // Squeeze : un vilain ouvre, un autre call, puis le héros relance. Repris du dossier Squeeze de
+  // rm/preflop/NL50.rm (Kill Tilt) par .claude/skills/pt4-ranges/scripts/port_site.py.
   // Seuls les profils définis ici sont proposés dans le menu pour le spot.
   squeeze: {
     BU: {
@@ -1419,9 +1419,8 @@ window.RANGES = {
           gto: {
             size: 13,
             actions: {
-              squeeze:   'JJ+, AKs, AQs, A9s, A5s, A4s, K9s, AKo, AQo, KQo, ' +
-                         'AJs:0.5, ATs:0.5, KQs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, AJo:0.5, 76s:0.5, 65s:0.5',
-              callwhale: 'TT-66, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs',
+              squeeze: 'JJ+, AQs+, A9s, A5s-A4s, K9s, AQo+, KQo, AJs:0.5, ATs:0.5, KQs:0.5, KJs:0.5, KTs:0.5, QJs:0.5, AJo:0.5, 76s:0.5, 65s:0.5',
+              callwhale: 'TT-66, QTs, JTs, AJs:0.5, ATs:0.5, KQs:0.5, KJs:0.5, KTs:0.5, QJs:0.5',
             },
           },
         },
@@ -1433,8 +1432,9 @@ window.RANGES = {
           gto: {
             size: 15,
             actions: {
-              squeeze:   '99+, ATs+, A5s, A4s, KTs+, QTs+, JTs, T9s, AQo+, KQo, AJo:0.5',
-              callwhale: 'K8s-K2s, Q8s, J8s, ATo, KTo, QTo, JTo, KJo, QJo',
+              squeeze: 'TT+, AQs+, KQs, AJo+, KQo, AJs:0.5, ATs:0.5, A5s:0.5, A4s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, T9s:0.5, 99:0.5',
+              call:    '88-22, A9s-A6s, A3s-A2s, K9s, Q9s, J9s, AJs:0.5, ATs:0.5, A5s:0.5, A4s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, T9s:0.5, 99:0.5',
+              callwhale: 'K8s-K2s, Q8s, J8s, ATo, KJo-KTo, QTo+, JTo',
             },
           },
         },
@@ -1446,11 +1446,9 @@ window.RANGES = {
           gto: {
             size: 15,
             actions: {
-              squeeze:   'TT+, AKs, AQs, KQs, AKo, AQo, ' +
-                         'AJs:0.5, ATs:0.5, A4s:0.5, KJs:0.5, KTs:0.5, QJs:0.5, QTs:0.5, JTs:0.5, T9s:0.5, KQo:0.5, AJo:0.5',
-              call:      '99-22, A9s-A2s, AJs, ATs, K9s, KJs, KTs, Q9s, QJs, QTs, J9s, JTs, T9s, T8s, 98s, 97s, ' +
-                         '87s, 86s, 76s, 75s, 65s, 64s, 54s, 53s, 43s, KQo, AJo',
-              callwhale: 'K8s-K2s, Q8s, J8s, ATo, KTo, QTo, JTo, KJo, QJo',
+              squeeze: 'TT+, AQs+, KQs, AQo+, AJs:0.5, ATs:0.5, A4s:0.5, KJs:0.5, KTs:0.5, KQo:0.5, QJs:0.5, QTs:0.5, AJo:0.5, JTs:0.5, T9s:0.5',
+              call:    '99-22, A9s-A5s, A3s-A2s, K9s, Q9s, J9s, T8s, 97s+, 86s+, 75s+, 64s+, 53s+, 43s, AJs:0.5, ATs:0.5, A4s:0.5, KJs:0.5, KTs:0.5, KQo:0.5, QJs:0.5, QTs:0.5, AJo:0.5, JTs:0.5, T9s:0.5',
+              callwhale: 'K8s-K2s, Q8s, J8s, ATo, KJo-KTo, QTo+, JTo',
             },
           },
         },
@@ -1458,21 +1456,22 @@ window.RANGES = {
     },
   },
 };
-// Iso sur limp : un seul vilain limp avant le héros. Pour LJ/HJ/CO/BU/SB en tant que héros, même
+// Iso sur limp (dossier Iso de rm/preflop/NL50.rm, Kill Tilt, reporté par port_site.py : vs. 5-28 -> limp528,
+// vs. 0-50 -> limp050, BB vs. SB -> limp037 / limp1660 / limp0100) : un seul vilain limp avant le héros. Pour LJ/HJ/CO/BU/SB en tant que héros, même
 // range quel que soit le limpeur (toujours en position postflop sur lui) : objet partagé ci-dessous,
 // référencé pour chaque position de limpeur possible (voir CLAUDE.md).
 const ISO_HJ = {
   limp528: {
     size: 3.5,
     actions: {
-      iso: '55+, A2s+, K8s+, Q9s+, JTs, ATo+, KTo+, QJo',
+      iso:     '55+, A2s+, K8s+, Q9s+, JTs, ATo+, KTo+, QJo',
     },
   },
   limp050: {
     size: 3.5,
     actions: {
-      iso:   '66+, A4s+, K9s+, QTs+, JTs, AJo+, KQo',
-      large: '55, A3s, ATo',
+      iso:     '66+, A4s+, K9s+, QTs+, JTs, AJo+, KQo',
+      large:   '55, A3s, ATo',
     },
   },
 };
@@ -1480,14 +1479,14 @@ const ISO_CO = {
   limp528: {
     size: 3.5,
     actions: {
-      iso: '55+, A2s+, K8s+, Q9s+, J9s+, T9s, A8o+, KTo+, QTo+',
+      iso:     '55+, A2s+, K5s+, Q9s+, J9s+, T9s, A9o+, KTo+, QTo+',
     },
   },
   limp050: {
     size: 3.5,
     actions: {
-      iso:   '66+, A3s+, K9s+, Q9s+, JTs, T9s, ATo+, KJo+',
-      large: '55, A2s, K8s, QJo',
+      iso:     '66+, A3s+, K9s+, Q9s+, JTs, T9s, ATo+, KJo+',
+      large:   '55, A2s, K8s, QJo',
     },
   },
 };
@@ -1495,14 +1494,14 @@ const ISO_BU = {
   limp528: {
     size: 4,
     actions: {
-      iso: '55+, A2s+, K2s+, Q5s+, J8s+, T8s+, 98s, 87s, 76s, 65s, 54s, A4o+, KTo+, QTo+, JTo',
+      iso:     '55+, A2s+, K2s+, Q5s+, J8s+, T8s+, 98s, 87s, 76s, 65s, 54s, A4o+, KTo+, QTo+, JTo',
     },
   },
   limp050: {
     size: 4,
     actions: {
-      iso:   '44+, A2s+, K8s+, Q9s+, J9s+, T9s, A8o+, KJo+, QJo',
-      large: 'K7s, KTo, QTo, 98s',
+      iso:     '44+, A2s+, K8s+, Q9s+, J9s+, T9s, A9o+, KTo+, QJo',
+      large:   'K7s, 98s, QTo, JTo',
     },
   },
 };
@@ -1510,14 +1509,14 @@ const ISO_SB = {
   limp528: {
     size: 5,
     actions: {
-      iso: '66+, A4s+, K5s+, QTs+, JTs, T9s, ATo+, KJo+',
+      iso:     '66+, A4s+, K5s+, QTs+, JTs, T9s, ATo+, KJo+',
     },
   },
   limp050: {
     size: 5,
     actions: {
-      iso:   '66+, A4s, A5s, A7s+, K9s+, Q9s+, J9s+, T9s, AJo+, KQo',
-      large: '55, A6s, ATo',
+      iso:     '66+, A7s+, A5s-A4s, K9s+, Q9s+, J9s+, T9s, AJo+, KQo',
+      large:   '55, A6s, ATo',
     },
   },
 };
@@ -1526,15 +1525,15 @@ const ISO_BB_VS_IP = {
   limp528: {
     size: 5,
     actions: {
-      iso:   '22+, A7s+, KTs+, QTs+, JTs, T9s, AKo',
-      large: 'A2s-A6s, K9s, Q9s, J9s',
+      iso:     '66+, A7s+, K9s+, QTs+, JTs, AQo+, KQo',
+      large:   'A6s-A2s, Q9s, J9s, T9s',
     },
   },
   limp050: {
     size: 5,
     actions: {
-      iso:   '88+, A8s+, K9s+, QTs+, JTs, AQo+',
-      large: '77-66, T9s',
+      iso:     '88+, A8s+, K9s+, QTs+, JTs, AQo+',
+      large:   '77-66, T9s',
     },
   },
 };
@@ -1555,35 +1554,24 @@ window.RANGES.iso = {
         size: 7,
         sizes: { large: 4 },
         actions: {
-          iso:   'AA, KK, QQ, JJ, AKs, AQs, AJs, AKo, AQo, AJo, T2s, 93s, 92s, K6o, 83s, K5o, 82s, K4o, ' +
-                 'Q6o, 73s, K3o, Q5o, 72s, J6o, K2o, Q4o, J5o, Q3o, 62s, J4o, Q2o, T6o, J3o, T5o, J2o, ' +
-                 'T4o, 95o, T3o, 94o, T2o, 93o, 84o, 92o, 83o, 74o, 82o, 73o, 72o, 63o, 62o, 53o, 52o',
-          large: 'TT, 99, 88, ATs, A9s, A8s, KQs, 77, A7s, KJs, A6s, KTs, A5s, K9s, QJs, 66, A4s, K8s, ' +
-                 'QTs, A3s, K7s, Q9s, A2s, JTs, K6s, Q8s, 55, J9s, Q7s, J8s, J7s, T9s, 44, ATo, T8s, ' +
-                 'A9o, T7s, 98s, A8o, KQo, 33, 97s, A7o, KJo, KTo, 87s, QJo, 22, QTo, 76s, JTo, 65s, 54s',
+          iso:     'JJ+, AJs+, T2s, 93s-92s, 83s-82s, 73s-72s, 62s, AJo+, A9o, K6o-K2o, Q6o-Q2o, J6o-J2o, T6o-T2o, 95o-92o, 84o-82o, 74o-72o, 63o-62o, 53o-52o',
+          large:   'TT-22, ATs-A2s, K6s+, Q8s+, J7s+, T7s+, 97s+, 76s, 65s, 54s, ATo, A8o, KTo+, QTo+, JTo, Q7s:0.5, A7o:0.5',
         },
       },
       limp1660: {
         size: 7,
         sizes: { large: 4 },
         actions: {
-          iso:   'AA, KK, QQ, JJ, TT, 99, AKs, AQs, AJs, 88, ATs, A9s, A8s, KQs, 77, 66, 55, AKo, AQo, AJo, ' +
-                 '44, ATo, A9o, A8o, 33, 22, T2s, 93s, 92s, K6o, 83s, K5o, 82s, K4o, Q6o, 73s, K3o, Q5o, ' +
-                 '72s, J6o, K2o, Q4o, J5o, Q3o, 62s, J4o, Q2o, T6o, J3o, T5o, J2o, T4o, 95o, T3o, 94o, ' +
-                 'T2o, 93o, 84o, 92o, 83o, 74o, 82o, 73o, 64o, 72o, 63o, 62o, 53o, 52o',
-          large: 'A7s, KJs, A6s, KTs, A5s, K9s, QJs, A4s, K8s, QTs, A3s, K7s, Q9s, A2s, JTs, K6s, Q8s, ' +
-                 'J9s, K5s, Q7s, J8s, K4s, Q6s, J7s, K3s, Q5s, T9s, J6s, K2s, Q4s, T8s, J5s, T7s, 98s, ' +
-                 'KQo, T6s, 97s, A7o, KJo, 96s, A6o, KTo, 87s, A5o, K9o, QJo, 86s, QTo, 85s, Q9o, 76s, ' +
-                 'JTo, 75s, J9o, 65s, T9o, 64s, 54s',
+          iso:     '33+, A8s+, KQs, T2s, 93s-92s, 83s-82s, 73s-72s, 62s, A8o+, K6o-K2o, Q6o-Q2o, J6o-J2o, T6o-T2o, 96o-92o, 85o-82o, 74o-72o, 63o-62o, 53o-52o',
+          large:   '22, A7s-A2s, KJs-K2s, Q4s+, J5s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A7o-A5o, K9o+, Q9o+, J9o+, T9o',
         },
       },
       limp037: {
         size: 7,
         sizes: { large: 4 },
         actions: {
-          iso:   'AA, KK, AKs, AKo, A3o, K7o, A2o, K6o',
-          large: 'QQ, JJ, TT, 99, AQs, AJs, 88, ATs, A9s, A8s, KQs, 77, KJs, KTs, K9s, QJs, QTs, Q9s, ' +
-                 'JTs, J9s, AQo, AJo, T9s, ATo, KQo',
+          iso:     'AA:0.5, AKs:0.5, AKo:0.5, KK:0.5, K7o:0.5, K6o:0.5, A3o:0.5, A2o:0.5',
+          large:   'QQ-77, AQs-A9s, KTs+, QTs+, JTs, T9s, AQo-AJo, KQo, AA:0.5, AKs:0.5, A8s:0.5, AKo:0.5, KK:0.5, K9s:0.5, Q9s:0.5, J9s:0.5, ATo:0.5',
         },
       },
     },

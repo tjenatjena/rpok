@@ -120,6 +120,7 @@ main {
 .drill-item > .drill-mode { width: 100%; }
 .drill-item > .drill-mode::after { content: '›'; float: right; margin-left: 10px; color: var(--muted); }
 .drill-item.open > .drill-mode { border-color: var(--muted); }
+.drill-item > .drill-mode.direct::after { content: none; }
 .drill-sub {
   display: none; position: absolute; left: calc(100% + 6px); top: -5px; z-index: 11;
   flex-direction: column; gap: 3px; padding: 5px; border-radius: 8px;
@@ -276,7 +277,10 @@ main {
 #stats-modal { grid-template-columns: minmax(0, 1fr); }
 #stats-modal .modal-box { width: min(1040px, 100%); min-width: 0; height: calc(100vh - 32px); }
 #stats-modal .modal-box > * { min-width: 0; }
-.stats-body { scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
+.stats-body { scrollbar-color: var(--border) transparent; scrollbar-width: thin; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#stats-modal { overscroll-behavior: contain; }
+/* Fenêtre Stats ouverte : la page derrière ne défile plus (téléphone). */
+body.stats-open { overflow: hidden; }
 .st-table .profile-badge { white-space: nowrap; }
 .stats-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex: none; }
 .stats-tabs button {
@@ -689,6 +693,17 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
   opacity: 0; transition: opacity .3s;
 }
 .tag.show { opacity: 1; }
+/* HUD du vilain (stats dont dépend le profil, ex. limpeur de l'iso : PFR / limp en %), juste sous
+   sa plaque comme un HUD de logiciel de poker ; son action passe dessous. */
+.hud {
+  display: none; position: absolute; top: 100%; margin-top: .25em; white-space: nowrap;
+  gap: .55em; padding: .15em .5em; border-radius: .35em;
+  font-size: .72em; font-weight: 600; color: #8f99a6; font-variant-numeric: tabular-nums;
+  background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.1);
+}
+.hud b { color: #f2f4f7; font-weight: 800; }
+.seat.has-hud .hud { display: flex; }
+.seat.has-hud .tag { margin-top: 1.95em; }
 .tag { color: #fff; }
 .tag.fold { background: #2f3a48; color: #aab4c1; }
 
@@ -1131,7 +1146,9 @@ body.drilling.drill-answered .drill-range { display: block; }
 
   /* Stats sur petit écran : fenêtre plein écran (défilement interne), grilles empilées. */
   #stats-modal { padding: 0; }
-  #stats-modal .modal-box { height: 100%; max-height: none; border-radius: 0; border: 0; }
+  /* Hauteur explicite : un height: 100% dans la grille de .modal ne se résout pas, la boîte
+     prenait la hauteur du contenu et c'était la page derrière qui défilait. */
+  #stats-modal .modal-box { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
   .stats-tabs { flex-wrap: wrap; }
   .stats-tabs button { padding: 6px 8px; }
   .st-grids { grid-template-columns: minmax(0, 1fr); }

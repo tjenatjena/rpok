@@ -1,7 +1,7 @@
 """Analyse de la base PokerTracker 4 pour ajuster les ranges préflop (6-max).
 
 Compare, spot par spot : le field (tous les vilains, puis par profil reg / fish / nit), GTO Wizard NL50
-(rm/preflop/NL50GTOWiz.rm), le chart vs. reg (rm/preflop/MC26+W25 vs. reg.rm) et le jeu réel du héros.
+(rm/preflop/GTOW.rm), le chart vs. reg (rm/preflop/NL50.rm) et le jeu réel du héros.
 Écrit analyse-pt4/AAAA-MM-JJ/rapport.md et stats.json (dossier non versionné), et affiche le rapport.
 
 Usage : python -I -X utf8 .claude/skills/pt4-ranges/scripts/analyse.py [--hero PSEUDO] [--since AAAA-MM-JJ]
@@ -170,7 +170,7 @@ def open_range(d):
     return {h: sum(x.get(b, 0) for b in ('r',)) for h, x in simple(d).items()}
 
 def references(chart_name):
-    gw, ch = load_rm('NL50GTOWiz.rm'), load_rm(chart_name)
+    gw, ch = load_rm('GTOW.rm'), load_rm(chart_name)
     ref = {'gtow': {}, 'chart': {}, 'chart_hands': {}}
     G, Cc, H = ref['gtow'], ref['chart'], ref['chart_hands']
     gopen = {p: open_range(tab_of(gw, ['Opening', p])) for p in OPENERS}
@@ -353,7 +353,7 @@ def report(info, profils, st, ref, data, grps, prev):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--hero'); ap.add_argument('--since', default='1900-01-01'); ap.add_argument('--stakes', default='.')
-    ap.add_argument('--par-limite', action='store_true'); ap.add_argument('--chart', default='MC26+W25 vs. reg.rm')
+    ap.add_argument('--par-limite', action='store_true'); ap.add_argument('--chart', default='NL50.rm')
     a = ap.parse_args()
     hero = a.hero or query("""select p.player_name from cash_hand_player_statistics s join player p on p.id_player = s.id_player
                               group by 1 order by count(*) desc limit 1""")[0]['player_name']

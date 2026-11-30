@@ -20,8 +20,8 @@ python -I -X utf8 .claude/skills/pt4-session/scripts/session.py [--date AAAA-MM-
 ## 2. Ce qui est contrôlé
 
 Chaque décision préflop du héros : open (fold / open / limp), face à un open (3bet / call / fold, défense BB comprise), défense vs 3bet, défense vs 4bet, squeeze, iso sur limp. Références (identiques à `pt4-ranges/scripts/erreurs.py`) :
-- chart vs. reg `rm/preflop/MC26+W25 vs. reg.rm` : open, 3bet IP / SB (call seulement si un fish est en blinde, vérifié main par main), défense BB (stratégies pola et linéaire réunies : une main jouée dans l'une n'est pas une erreur), défense vs 3bet ;
-- GTO Wizard NL50 `rm/preflop/NL50GTOWiz.rm` : défense vs 4bet ;
+- chart vs. reg `rm/preflop/NL50.rm` : open, 3bet IP / SB (call seulement si un fish est en blinde, vérifié main par main), défense BB (stratégies pola et linéaire réunies : une main jouée dans l'une n'est pas une erreur), défense vs 3bet ;
+- GTO Wizard NL50 `rm/preflop/GTOW.rm` : défense vs 4bet ;
 - site `js/ranges.js` : squeeze (profil gto), iso (profil 5-28, ou 0-50 si le limpeur est fish ; pas de BB).
 
 Verdict : fréquence de l'action jouée dans la référence. 100 % = juste, entre 0 et 100 % = mixte (juste, compté à part), 0 % = erreur. Coût d'un fold à tort = EV GTO Wizard de la main (`js/ev.js`) quand elle existe ; le coût d'une main jouée à tort n'est pas chiffré. Les références sont les charts actuels : une session jouée avant une retouche de chart peut sortir des « erreurs » qui n'en étaient pas à l'époque (vérifier `analyse-pt4/journal.md`).

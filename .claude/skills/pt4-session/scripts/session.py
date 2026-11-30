@@ -1,7 +1,7 @@
 """Contrôle préflop d'une journée de jeu (par défaut la veille) : chaque décision préflop du héros dans la base PT4
 est comparée aux ranges de référence, main par main.
 
-Références (les mêmes que pt4-ranges/scripts/erreurs.py) : chart vs. reg (rm/preflop/MC26+W25 vs. reg.rm) pour l'open,
+Références (les mêmes que pt4-ranges/scripts/erreurs.py) : chart vs. reg (rm/preflop/NL50.rm) pour l'open,
 le 3bet / la défense BB et la défense vs 3bet ; GTO Wizard NL50 pour la défense vs 4bet ; site (js/ranges.js) pour le
 squeeze (gto) et l'iso (profil 5-28, ou 0-50 face à un limpeur fish ; hors BB). Verdict selon la fréquence de l'action jouée dans la référence :
 100 % = juste, entre 0 et 100 % = mixte (juste), 0 % = erreur. Coût d'un fold à tort = EV GTO Wizard de la main
