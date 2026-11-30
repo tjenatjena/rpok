@@ -38,8 +38,9 @@
     '9max': [[64, 75], [30, 76], [15, 58], [17, 33], [28, 20], [72, 20], [83, 33], [86, 58], [70, 76]],
   };
 
-  // Profils de joueurs à la table (voir CLAUDE.md), dans l'ordre du menu. hud = stats du vilain
-  // affichées sous sa plaque quand le profil en dépend (limpeurs de l'iso : PFR / limp en %).
+  // Profils de joueurs à la table (voir CLAUDE.md), dans l'ordre du menu. stats = stats du vilain
+  // dont dépend le profil (limpeurs de l'iso : PFR / limp en %), affichées dans l'étiquette de son
+  // action (« Limp 0/37 »).
   const PROFILES = [
     { id: 'aggro', label: 'vs. aggro', color: '#22c7e0' },
     { id: 'gto', label: 'vs. reg', color: '#d92b2b' },
@@ -47,11 +48,11 @@
     { id: 'fish', label: 'vs. fish / nit', color: '#ec6fb4' },
     { id: 'nit', label: 'vs. nit', color: '#3d5fd6' },
     { id: 'supernit', label: 'vs. super nit', color: '#2333a3' },
-    { id: 'limp528', label: 'vs. 5-28', color: '#4a9d6e', hud: { PFR: 5, Limp: 28 } },
-    { id: 'limp050', label: 'vs. 0-50', color: '#8a6fd6', hud: { PFR: 0, Limp: 50 } },
-    { id: 'limp0100', label: 'vs. 0-100', color: '#a0654a', hud: { PFR: 0, Limp: 100 } },
-    { id: 'limp1660', label: 'vs. 16-60', color: '#2f9e8f', hud: { PFR: 16, Limp: 60 } },
-    { id: 'limp037', label: 'vs. 0-37', color: '#c9972e', hud: { PFR: 0, Limp: 37 } },
+    { id: 'limp528', label: 'vs. 5-28', color: '#4a9d6e', stats: [5, 28] },
+    { id: 'limp050', label: 'vs. 0-50', color: '#8a6fd6', stats: [0, 50] },
+    { id: 'limp0100', label: 'vs. 0-100', color: '#a0654a', stats: [0, 100] },
+    { id: 'limp1660', label: 'vs. 16-60', color: '#2f9e8f', stats: [16, 60] },
+    { id: 'limp037', label: 'vs. 0-37', color: '#c9972e', stats: [0, 37] },
   ];
   const profileOf = (id) => PROFILES.find((p) => p.id === id);
 
@@ -472,7 +473,7 @@
         '<div class="hole" aria-hidden="true"><i></i><i></i></div>' +
         '<div class="plate"><span class="pos">' + pos + '</span><span class="stack"></span>' +
         '<span class="lock" aria-hidden="true">' + LOCK_SVG + '</span></div>' +
-        '<div class="hud" aria-label="Stats du vilain"></div><div class="tag"></div>';
+        '<div class="tag"></div>';
       seat.addEventListener('click', (e) => {
         e.stopPropagation();
         if (state.drill) {
@@ -517,9 +518,8 @@
     const lastActIdx = Math.max(-1, ...Object.keys(state.villain).filter((p) => state.villain[p]).map(posIdx));
     const spotNow = currentSpot();
     const heroAct = heroAction(spotNow);
-    // HUD : stats du vilain sous sa plaque quand le profil du spot en a (limpeur de l'iso).
-    const hud = !spotNow.missing && profileOf(spotNow.profile).hud;
-    const hudHtml = hud ? Object.entries(hud).map(([k, v]) => '<span>' + k + ' <b>' + v + '</b></span>').join('') : '';
+    // Stats PFR / limp du limpeur quand le profil du spot en a (iso), dans l'étiquette de son action.
+    const stats = !spotNow.missing && profileOf(spotNow.profile).stats;
     let pot = 0;
     let level = 1; // mise la plus haute en cours (BB)
     let opener = null, reraised = false; // auteur de l'open ; open déjà relancé (3bet) ?
@@ -580,9 +580,6 @@
       // qui ont déjà misé (open, call, limp, 3bet) ; rien pour les folds ni pour le héros.
       seat.classList.toggle('in-hand', !isHero && !folded);
       seat.querySelector('.stack').textContent = fmt(100 - bet);
-      const withHud = !!hud && pos === spotNow.villain;
-      seat.classList.toggle('has-hud', withHud);
-      seat.querySelector('.hud').innerHTML = withHud ? hudHtml : '';
 
       const tag = seat.querySelector('.tag');
       tag.className = 'tag';
@@ -595,7 +592,8 @@
         tag.textContent = 'Fold';
         tag.classList.add('show', 'fold');
       } else if (act) {
-        tag.textContent = window.ACTIONS[act].label + (act === 'call' || act === 'limp' ? '' : ' ' + fmt(amt));
+        tag.textContent = window.ACTIONS[act].label + (act === 'call' ? ''
+          : act === 'limp' ? (stats && pos === spotNow.villain ? ' ' + stats.join('/') : '') : ' ' + fmt(amt));
         tag.style.background = window.ACTIONS[act].color;
         tag.style.color = window.ACTIONS[act].text || '';
         tag.classList.add('show');
@@ -603,10 +601,8 @@
 
       const b = betEls[pos];
       // Mise du héros pendant le drill plus près du centre : ses cartes sont devant son siège.
-      // Vilain du rang du haut avec HUD : son action est plus bas sous la plaque, sur le trajet de
-      // sa mise, qui avance d'autant (sur les côtés, la mise part en biais et ne la croise pas).
-      const t = (hiddenHero ? HERO_BET_T : portrait() ? (y < 15 ? BET_T_PORTRAIT_TOP : BET_T_PORTRAIT)
-        : y < 15 ? BET_T_TOP : BET_T) + (withHud && y < 15 ? HUD_BET_DT : 0);
+      const t = hiddenHero ? HERO_BET_T : portrait() ? (y < 15 ? BET_T_PORTRAIT_TOP : BET_T_PORTRAIT)
+        : y < 15 ? BET_T_TOP : BET_T;
       b.style.left = lerp(x, CENTER[0], t) + '%';
       b.style.top = hiddenHero ? heroBetTop(y) : lerp(y, CENTER[1], t) + '%';
       b.classList.toggle('show', bet > 0);
@@ -640,8 +636,6 @@
   // plaque, côté centre), un peu moins pour le rang du haut, déjà loin du bord.
   const BET_T_PORTRAIT = 0.5;
   const BET_T_PORTRAIT_TOP = 0.42;
-  // Avance de la mise d'un vilain du rang du haut qui a un HUD sous sa plaque (voir .hud).
-  const HUD_BET_DT = 0.12;
   // Position des jetons du héros pendant le drill (fraction du trajet siège → centre, en largeur).
   const HERO_BET_T = 0.5;
   // … et en hauteur, juste au-dessus de ses cartes : ancrés sur elles (en em, comme les cartes)

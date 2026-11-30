@@ -498,17 +498,11 @@ body.stats-open { overflow: hidden; }
   width: 150px;
   /* Jamais plus haut que la table, sinon la grille et les notes descendent (5 ou 6 profils). */
   max-height: 100%;
-  display: flex; flex-direction: column;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  padding: 10px 12px;
+  /* Sans cadre ni titre : seulement la liste des boutons de profil. */
+  display: flex; flex-direction: column; justify-content: center;
 }
 /* Clone invisible de .profiles côté gauche pour que .table reste centré malgré le panneau de droite. */
 .profiles-ghost { visibility: hidden; pointer-events: none; }
-.profiles h3 {
-  flex: none;
-  margin: 0 0 6px; font-size: 11px; font-weight: 600; text-align: center;
-  text-transform: uppercase; letter-spacing: .8px; color: var(--muted);
-}
 .profile-list {
   list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px;
   min-height: 0; flex: 0 1 auto;
@@ -693,17 +687,6 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
   opacity: 0; transition: opacity .3s;
 }
 .tag.show { opacity: 1; }
-/* HUD du vilain (stats dont dépend le profil, ex. limpeur de l'iso : PFR / limp en %), juste sous
-   sa plaque comme un HUD de logiciel de poker ; son action passe dessous. */
-.hud {
-  display: none; position: absolute; top: 100%; margin-top: .25em; white-space: nowrap;
-  gap: .55em; padding: .15em .5em; border-radius: .35em;
-  font-size: .72em; font-weight: 600; color: #8f99a6; font-variant-numeric: tabular-nums;
-  background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.1);
-}
-.hud b { color: #f2f4f7; font-weight: 800; }
-.seat.has-hud .hud { display: flex; }
-.seat.has-hud .tag { margin-top: 1.95em; }
 .tag { color: #fff; }
 .tag.fold { background: #2f3a48; color: #aab4c1; }
 
@@ -1233,3 +1216,4 @@ body.drilling.drill-answered .drill-range { display: block; }
   }
   body.drilling.drill-answered.show-range .panel-main { visibility: visible; }
 }
+                                                                                                                                                                                                
