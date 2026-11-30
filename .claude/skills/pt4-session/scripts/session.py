@@ -13,7 +13,7 @@ Sans main ce jour-là, la dernière journée jouée est contrôlée (et le rappo
 Usage : python -I -X utf8 .claude/skills/pt4-session/scripts/session.py [--date AAAA-MM-JJ] [--tz Europe/Paris] [--hero PSEUDO]
 Sortie : analyse-pt4/sessions/AAAA-MM-JJ.md (dossier non versionné) + affichage.
 """
-import argparse, datetime, json, os, subprocess, sys
+import argparse, datetime, json, os, re, subprocess, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'pt4-ranges', 'scripts'))
 import analyse as A
 import erreurs as E
@@ -48,6 +48,14 @@ select s.id_hand, s.hand_no, to_char((s.date_played at time zone 'UTC') at time 
        s.flg_p_4bet_def_opp, s.enum_p_4bet_action, s.amt_won / s.amt_bb won, s.amt_expected_won / s.amt_bb ev,
        (select o.who from s o where o.id_hand = s.id_hand and o.position = s.val_p_raise_aggressor_pos and o.who <> 'hero' limit 1) agg_prof,
        (select o.who from s o where o.id_hand = s.id_hand and o.flg_p_limp and o.who <> 'hero' limit 1) limp_prof,
+       s.amt_before / s.amt_bb hero_stack, s.amt_bb bb,
+       (select o.flg_p_squeeze from s o where o.id_hand = s.id_hand and o.position = s.val_p_raise_aggressor_pos and o.who <> 'hero' limit 1) agg_sq,
+       (select o.amt_before / o.amt_bb from s o where o.id_hand = s.id_hand and o.position = s.val_p_raise_aggressor_pos and o.who <> 'hero' limit 1) agg_stack,
+       (select o.amt_before / o.amt_bb from s o where o.id_hand = s.id_hand and o.flg_p_limp and o.who <> 'hero' limit 1) limp_stack,
+       (select count(*) from s o where o.id_hand = s.id_hand and o.flg_p_limp and o.who <> 'hero') n_limp,
+       (select count(*) from s o where o.id_hand = s.id_hand and o.flg_blind_db and o.who <> 'hero'
+          and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
+            < (case s.position when 9 then 8 when 8 then 9 else 7 - s.position end)) n_post_before,
        (select string_agg(o.who, ',') from s o where o.id_hand = s.id_hand and o.position in (8, 9) and o.who <> 'hero') blinds_prof
 from s join lookup_hole_cards h on h.id_holecard = s.id_holecard and h.id_gametype = 1
 where s.who = 'hero' order by s.date_played"""
@@ -72,22 +80,105 @@ def iso_fish():
 
 def decisions(x):
     """Décisions préflop du héros dans une main : (spot, vilain ou None, action 'r' / 'c' / 'f' / 'limp')."""
-    out, agg = [], x['agg']
+    # n_limp : limpers de la main (hors héros). cnt_p_face_limpers ne suffit pas : PT4 le met à 0 pour un joueur
+    # qui fait face à une relance (ex. BB face à limp + iso du BU, qui passait pour une défense BB vs open).
+    out, agg, limped = [], x['agg'], (x['n_limp'] or 0) > 0
     if t(x['flg_p_open_opp']):
         out.append(('open', None, 'r' if t(x['flg_p_open']) else 'limp' if t(x['flg_p_limp']) else 'f'))
     if t(x['flg_p_3bet_opp']) and not t(x['flg_p_squeeze_opp']) and x['cnt_p_face_limpers'] == 0 and agg in OPENERS and not t(x['flg_p_first_raise']):
-        out.append(('face_open', POS.get(agg), 'r' if t(x['flg_p_3bet']) else 'c' if x['cnt_p_call'] > 0 else 'f'))
-    if t(x['flg_p_squeeze_opp']) and x['cnt_p_face_limpers'] == 0:
+        act = 'r' if t(x['flg_p_3bet']) else 'c' if x['cnt_p_call'] > 0 else 'f'
+        out.append(('face_iso', None, act) if limped else ('face_open', POS.get(agg), act))   # face à un iso : sans référence
+    if t(x['flg_p_squeeze_opp']) and x['cnt_p_face_limpers'] == 0 and not limped:
         out.append(('squeeze', POS.get(agg), 'r' if t(x['flg_p_squeeze']) else 'c' if x['cnt_p_call'] > 0 else 'f'))
     if x['cnt_p_face_limpers'] == 1 and not t(x['flg_p_face_raise']) and x['position'] != 8:
-        out.append(('iso', None, 'r' if t(x['flg_p_first_raise']) else 'c' if x['cnt_p_call'] > 0 else 'f'))
-    if t(x['flg_p_first_raise']) and t(x['flg_p_3bet_def_opp']) and x['cnt_p_face_limpers'] == 0:
+        # une BB postée hors position, parlant avant le héros, est un limper de plus (iso multiway : sans référence)
+        out.append(('iso_multi' if x['n_post_before'] else 'iso', None, 'r' if t(x['flg_p_first_raise']) else 'c' if x['cnt_p_call'] > 0 else 'f'))
+    if t(x['flg_p_first_raise']) and t(x['flg_p_3bet_def_opp']) and x['cnt_p_face_limpers'] == 0 and not limped:
         a = x['enum_p_3bet_action']
-        out.append(('face_3b', POS.get(agg), {'R': 'r', 'C': 'c'}.get(a, 'f')))
-    if t(x['flg_p_3bet']) and t(x['flg_p_4bet_def_opp']):
+        act = {'R': 'r', 'C': 'c'}.get(a, 'f')
+        # 3bet après un cold call = squeeze sur l'open du héros (multiway) : sans référence
+        out.append(('face_sqz', None, act) if t(x['agg_sq']) else ('face_3b', POS.get(agg), act))
+    if t(x['flg_p_3bet']) and t(x['flg_p_4bet_def_opp']) and not limped:
         a = x['enum_p_4bet_action']
         out.append(('face_4b', POS.get(agg), {'R': 'r', 'C': 'c'}.get(a, 'f')))
     return out
+
+
+def eff_stack(x, spot):
+    """Tapis effectif (bb) du héros contre le vilain du spot : relanceur (open, 3bet, 4bet, squeeze) ou limpeur (iso) ;
+    sur l'open, valeur PT4 (plus gros tapis encore à parler)."""
+    v = x['limp_stack'] if spot == 'iso' else None if spot == 'open' else x['agg_stack']
+    if v is None or x['hero_stack'] is None: return x['stack']
+    return min(x['hero_stack'], v)
+
+
+SEAT_RE = re.compile(r'^Seat (\d+): (.+?) \((?:[€$£]?)([\d.,]+)(?:[€$£]?)\)\s*$')
+MONEY_RE = re.compile(r'[€$£]?(\d+(?:[.,]\d+)?)[€$£]')
+LATE = ['UTG', 'UTG1', 'UTG2', 'LJ', 'HJ', 'CO', 'BU']   # positions avant les blindes, la dernière au bouton
+
+
+def hand_detail(history, hero, bb):
+    """Historique Winamax lisible pour le rapport : pseudos remplacés par la position (héros marqué), montants en bb,
+    en-tête et identifiants des joueurs retirés. None si le format n'est pas reconnu (autre room)."""
+    lines = history.replace('\r', '').split('\n')
+    seats, button = {}, None
+    for ln in lines:                       # liste des sièges : avant la première ligne « *** »
+        if ln.startswith('*** '): break
+        m = SEAT_RE.match(ln)
+        if m: seats[int(m.group(1))] = (m.group(2), float(m.group(3).replace(',', '.')))
+        b = re.search(r'Seat #(\d+) is the button', ln)
+        if b: button = int(b.group(1))
+    sb = next((ln.split(' posts small blind')[0] for ln in lines if ' posts small blind' in ln), None)
+    bbp = next((ln.split(' posts big blind')[0] for ln in lines if ' posts big blind' in ln), None)
+    if not seats or button is None or bbp is None: return None
+    acted = [ln for ln in lines if not ln.startswith('Seat ') and not ln.startswith('Player Info')]
+    seats = {k: v for k, v in seats.items() if any(ln.startswith(v[0] + ' ') for ln in acted)}   # sans les absents
+    order = sorted(seats)                  # sens horaire, en partant du siège après le bouton
+    names = [seats[s][0] for s in [s for s in order if s > button] + [s for s in order if s <= button]]
+    first = sb if sb in names else bbp
+    if first not in names: return None
+    i = names.index(first); names = names[i:] + names[:i]
+    blinds = ['SB', 'BB'] if first == sb else ['BB']
+    rest = names[len(blinds):]
+    late = LATE[-len(rest):] if rest else []
+    pos = dict(zip(names, blinds + late))
+    label = {n: (f'Héros ({p})' if n == hero else p) for n, p in pos.items()}
+    stacks = {n: st for n, st in seats.values()}
+    def clean(s):
+        for n in sorted(label, key=len, reverse=True): s = s.replace(n, label[n])
+        return MONEY_RE.sub(lambda m: f"{float(m.group(1).replace(',', '.')) / bb:.1f} bb", s)
+    out = ['Tapis : ' + ' · '.join(f"{label[n]} {stacks[n] / bb:.0f}" for n in names if n in label)]
+    started = False
+    for ln in lines:
+        if ln.startswith('*** ANTE/BLINDS') or ln.startswith('*** PRE-FLOP') or ln.startswith('Dealt to'): started = True
+        if not started or not ln.strip(): continue
+        if ln.startswith('*** SUMMARY'): break
+        out.append(clean(ln))
+    return out
+
+
+TAG = 'Débrief Claudie'
+
+
+def tag_hands(ids):
+    """Seule écriture du script (option --tag) : crée le tag de main TAG dans PT4 s'il n'existe pas, puis l'ajoute aux mains
+    données. Ajout seulement : les tags déjà posés ne sont ni modifiés ni retirés, une main déjà taguée n'est pas doublée."""
+    arr = ','.join(str(int(i)) for i in ids)
+    lit = "'" + TAG.replace("'", "''") + "'"   # en littéral : psql -v transmet l'accent dans l'encodage Windows
+    r = A.query(f"""SET client_encoding = 'UTF8';
+BEGIN;
+LOCK TABLE lookup_tags IN SHARE ROW EXCLUSIVE MODE;
+INSERT INTO lookup_tags (id_tag, enum_type, tag, icon)
+  SELECT (SELECT coalesce(max(id_tag), 0) + 1 FROM lookup_tags), 'H', {lit}, 'tag_orange.png'
+  WHERE NOT EXISTS (SELECT 1 FROM lookup_tags WHERE enum_type = 'H' AND tag = {lit});
+INSERT INTO tags (id_x, enum_type, flg_tournament, id_tag, flg_auto)
+  SELECT h, 'H', false, t.id_tag, false FROM unnest(array[{arr}]::int[]) h, lookup_tags t
+  WHERE t.enum_type = 'H' AND t.tag = {lit}
+    AND NOT EXISTS (SELECT 1 FROM tags x WHERE x.id_x = h AND x.enum_type = 'H' AND x.id_tag = t.id_tag AND NOT coalesce(x.flg_tournament, false));
+COMMIT;
+SELECT t.id_tag, count(x.id_x) n FROM lookup_tags t LEFT JOIN tags x ON x.id_tag = t.id_tag AND x.enum_type = 'H' AND x.id_x = ANY(array[{arr}]::int[])
+  WHERE t.enum_type = 'H' AND t.tag = {lit} GROUP BY 1;""")
+    return r[0] if r else None
 
 
 def verdict(ref, act, fish_blinds):
@@ -116,6 +207,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--date', help='journée contrôlée (AAAA-MM-JJ, de 6 h à 6 h) ; défaut : la veille')
     ap.add_argument('--tz', default='Europe/Paris'); ap.add_argument('--hero')
+    ap.add_argument('--tag', action='store_true', help=f'ajoute le tag de main « {TAG} » aux mains relevées dans PT4 (écriture)')
     a = ap.parse_args()
     hero = a.hero or A.query("""select p.player_name from cash_hand_player_statistics s join player p on p.id_player = s.id_player
                                 group by 1 order by count(*) desc limit 1""")[0]['player_name']
@@ -161,7 +253,8 @@ def main():
             if spot == 'iso' and x['limp_prof'] == 'fish' and pos in ISO_FISH:
                 ref, iso_note = ISO_FISH[pos], 'référence iso = profil 0-50 (limpeur fish)'
             if ref is None or (spot != 'open' and spot != 'iso' and not vil): skipped['spot non couvert'] += 1; continue
-            if x['stack'] is not None and x['stack'] < SHORT: skipped['tapis court'] += 1; continue
+            eff = eff_stack(x, spot)
+            if eff is not None and eff < SHORT: skipped['tapis court'] += 1; continue
             hr = dict({'r': 0, 'c': 0}, **ref.get(x['hand'], {}))
             if ref and next(iter(ref.values()), {}).get('fishcall'): hr['fishcall'] = True
             if ref and next(iter(ref.values()), {}).get('union'): hr['union'] = True
@@ -178,7 +271,7 @@ def main():
             vprof = x['limp_prof'] if spot == 'iso' else x['agg_prof'] if spot != 'open' else None
             if spot == 'iso': note = (note + ' ; ' if note else '') + (iso_note or 'référence iso = profil 5-28')
             if spot == 'face_open' and pos == 'BB' and hr.get('union'): note = (note + ' ; ' if note else '') + 'BB : stratégies pola et linéaire réunies'
-            errors.append(dict(x=x, spot=spot, pos=pos, vil=vil, act=act, ref=hr, cost=cost, vprof=vprof, note=note))
+            errors.append(dict(x=x, spot=spot, pos=pos, vil=vil, act=act, ref=hr, cost=cost, vprof=vprof, note=note, eff=eff))
     tot = sum(v[0] for v in stats.values()); nerr = sum(v[2] for v in stats.values())
     L += ['## Bilan', '', '| Spot | Décisions | Mixtes | Erreurs | Drill |', '|---|---|---|---|---|']
     for spot in LABEL:
@@ -190,8 +283,8 @@ def main():
     costs = [e['cost'] for e in errors if e['cost']]
     if costs: L += [f'EV GTO perdue en folds à tort : {sum(costs):.2f} bb (le coût des mains jouées à tort n\'est pas chiffré).', '']
     if errors:
-        L += ['## Erreurs', '', '| Heure | Main n° | Limite | Spot | Main | Joué | Référence | Vilain | Coût fold (EV GTO) | Résultat | Note |',
-              '|---|---|---|---|---|---|---|---|---|---|---|']
+        L += ['## Erreurs', '', '| Heure | Main n° | Limite | Spot | Main | Joué | Référence | Vilain | Tapis eff. | Coût fold (EV GTO) | Résultat | Note |',
+              '|---|---|---|---|---|---|---|---|---|---|---|---|']
         order = list(LABEL)
         for e in sorted(errors, key=lambda e: (order.index(e['spot']), e['pos'], -(e['cost'] or 0))):
             x = e['x']; a_, b_ = ACTNAME[e['spot']]
@@ -199,8 +292,9 @@ def main():
             spotn = f"{e['pos']} {LABEL[e['spot']].lower()}" + (f" vs {e['vil']}" if e['vil'] else '')
             if x['cnt_players'] == 5: spotn += ' (5 joueurs)'
             cost = '—' if e['cost'] is None else f"{e['cost']:+.2f} bb"
-            L.append(f"| {x['heure']} | {x['hand_no']} | {x['limit_name']} | {spotn} | {x['hand']} | {played} | {fmt_ref(e['ref'], e['spot'])} | "
-                     f"{PROF.get(e['vprof'], e['vprof'])} | {cost} | {x['won']:+.1f} bb | {e['note']} |")
+            effs = '—' if e['eff'] is None else f"{e['eff']:.0f} bb"
+            L.append(f"| {x['heure']} | [{x['hand_no']}](#m{x['hand_no']}) | {x['limit_name']} | {spotn} | {x['hand']} | {played} | {fmt_ref(e['ref'], e['spot'])} | "
+                     f"{PROF.get(e['vprof'], e['vprof'])} | {effs} | {cost} | {x['won']:+.1f} bb | {e['note']} |")
         L.append('')
         rep = {}
         for e in errors: k = (e['pos'], e['spot'], e['vil']); rep[k] = rep.get(k, 0) + 1
@@ -210,7 +304,28 @@ def main():
         L += ['Aucune erreur préflop : toutes les décisions contrôlées suivent la référence (ou une fréquence mixte).', '']
     L += ['Références : chart vs. reg (open, 3bet, défense BB, défense vs 3bet), GTO Wizard NL50 (défense vs 4bet), site gto (squeeze), '
           'site profil 5-28 (iso, hors BB ; profil 0-50 face à un limpeur fish). 3bet IP / SB : call seulement avec un fish en blinde. Un écart volontaire contre un fish ou un nit '
-          'n\'est pas forcément une erreur : regarder la colonne Vilain.']
+          'n\'est pas forcément une erreur : regarder la colonne Vilain.', '']
+    if errors:   # historique de chaque main relevée, anonymisé (positions à la place des pseudos), montants en bb
+        ids = sorted({e['x']['id_hand'] for e in errors})
+        hist = {r['id_hand']: r['history'] for r in A.query(
+            f"select id_hand, history from cash_hand_histories where id_hand in ({','.join(str(int(i)) for i in ids)})")}
+        L += ['## Détail des mains', '']
+        for e in sorted(errors, key=lambda e: e['x']['heure'] if e['x']['heure'] >= f'{CUTOFF:02d}' else '~' + e['x']['heure']):
+            x = e['x']; a_, b_ = ACTNAME[e['spot']]
+            played = {'r': a_, 'c': b_, 'f': 'fold', 'limp': 'limp'}[e['act']]
+            L += [f"<a id=\"m{x['hand_no']}\"></a>", '',
+                  f"### {x['heure']} · {e['pos']} {LABEL[e['spot']].lower()}{' vs ' + e['vil'] if e['vil'] else ''} · {x['hand']} → {played} "
+                  f"(référence : {fmt_ref(e['ref'], e['spot'])})", '',
+                  f"Main n° {x['hand_no']} · {x['limit_name']} · table {x['table_name']}", '']
+            det = hand_detail(hist.get(x['id_hand'], ''), hero, float(x['bb']))
+            L += (['```'] + det + ['```'] if det else ['_Historique non lisible (format de room non géré)._']) + ['']
+    if a.tag and errors:
+        ids = sorted({e['x']['id_hand'] for e in errors})
+        before = A.query(f"select x.id_x, string_agg(t.tag, ', ') tags from tags x join lookup_tags t on t.id_tag = x.id_tag "
+                         f"where x.enum_type = 'H' and x.id_x in ({','.join(str(int(i)) for i in ids)}) group by 1")
+        res = tag_hands(ids)
+        L += [f"Tag PT4 « {TAG} » (id {res['id_tag']}) : {res['n']} main(s) sur {len(ids)} taguée(s)"
+              + (f" ; tags déjà présents conservés : {len(before)} main(s)" if before else '') + '.', '']
     md = '\n'.join(L) + '\n'
     d = os.path.join(A.OUT_DIR, 'sessions'); os.makedirs(d, exist_ok=True)
     open(os.path.join(d, f'{day.isoformat()}.md'), 'w', encoding='utf-8').write(md)
