@@ -223,7 +223,7 @@ window.RANGES = {
           "Source : analyse des borders du 29/11/2026 (borders.py : GTO Wizard × Kill Tilt, réactions du field PT4 NL10+, tes résultats toutes limites 6-max, range rendue linéaire : kicker, écart et suited). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
         ],
         actions: {
-          raise:   '55+, A2s+, K4s+, Q8s+, J9s+, T9s, A9o+, KTo+, QTo+',
+          raise:   '55+, A2s+, K4s+, Q8s+, J9s+, T9s, A9o+, KTo+, QJo',
         },
       },
       fish: {
