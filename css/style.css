@@ -1093,6 +1093,12 @@ body.drilling.drill-answered .drill-range { display: block; }
   #drill-toggle { position: static; transform: none; width: 100%; order: -1; margin-bottom: 4px; }
   .format-switch { position: static; transform: none; width: 100%; order: -2; }
   .format-switch button { flex: 1; }
+  /* Boutons de position sur une seule ligne : ils se partagent la largeur (6 ou 9 boutons). */
+  .positions { gap: 4px; }
+  .positions button[data-pos], .positions.nine button[data-pos] {
+    flex: 1 1 0; min-width: 0; padding: 6px 2px; white-space: nowrap;
+    font-size: clamp(11px, 3.4vw, 14px);
+  }
   .table { height: auto; width: 100%; max-width: 560px; font-size: clamp(8px, 2vw, 12px); }
   .range { flex-direction: column; align-items: stretch; }
   .grid { height: auto; width: 100%; max-width: none; }
