@@ -56,6 +56,14 @@ select s.id_hand, s.hand_no, to_char((s.date_played at time zone 'UTC') at time 
        (select count(*) from s o where o.id_hand = s.id_hand and o.flg_blind_db and o.who <> 'hero'
           and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
             < (case s.position when 9 then 8 when 8 then 9 else 7 - s.position end)) n_post_before,
+       (select count(*) from s o where o.id_hand = s.id_hand and o.flg_p_ccall and o.who <> 'hero'
+          and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
+            < (case s.position when 9 then 8 when 8 then 9 else 7 - s.position end)
+          and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
+            > (case s.val_p_raise_aggressor_pos when 9 then 8 when 8 then 9 else 7 - s.val_p_raise_aggressor_pos end)) n_ccall_before,
+       (select count(*) from s o where o.id_hand = s.id_hand and o.cnt_p_call > 0 and o.who <> 'hero'
+          and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
+            > (case s.val_p_raise_aggressor_pos when 9 then 8 when 8 then 9 else 7 - s.val_p_raise_aggressor_pos end)) n_call_after_agg,
        (select string_agg(o.who, ',') from s o where o.id_hand = s.id_hand and o.position in (8, 9) and o.who <> 'hero') blinds_prof
 from s join lookup_hole_cards h on h.id_holecard = s.id_holecard and h.id_gametype = 1
 where s.who = 'hero' order by s.date_played"""
@@ -89,7 +97,8 @@ def decisions(x):
         act = 'r' if t(x['flg_p_3bet']) else 'c' if x['cnt_p_call'] > 0 else 'f'
         out.append(('face_iso', None, act) if limped else ('face_open', POS.get(agg), act))   # face à un iso : sans référence
     if t(x['flg_p_squeeze_opp']) and x['cnt_p_face_limpers'] == 0 and not limped:
-        out.append(('squeeze', POS.get(agg), 'r' if t(x['flg_p_squeeze']) else 'c' if x['cnt_p_call'] > 0 else 'f'))
+        # références squeeze : un seul caller ; deux ou plus = multiway, sans référence
+        out.append(('squeeze_multi' if (x['n_ccall_before'] or 0) > 1 else 'squeeze', POS.get(agg), 'r' if t(x['flg_p_squeeze']) else 'c' if x['cnt_p_call'] > 0 else 'f'))
     if x['cnt_p_face_limpers'] == 1 and not t(x['flg_p_face_raise']) and x['position'] != 8:
         # une BB postée hors position, parlant avant le héros, est un limper de plus (iso multiway : sans référence)
         out.append(('iso_multi' if x['n_post_before'] else 'iso', None, 'r' if t(x['flg_p_first_raise']) else 'c' if x['cnt_p_call'] > 0 else 'f'))
@@ -97,7 +106,9 @@ def decisions(x):
         a = x['enum_p_3bet_action']
         act = {'R': 'r', 'C': 'c'}.get(a, 'f')
         # 3bet après un cold call = squeeze sur l'open du héros (multiway) : sans référence
-        out.append(('face_sqz', None, act) if t(x['agg_sq']) else ('face_3b', POS.get(agg), act))
+        # 3bet payé par un autre joueur avant le héros (il parle entre le 3betteur et le héros) : multiway, sans référence
+        out.append(('face_sqz', None, act) if t(x['agg_sq']) else ('face_3b_multi', None, act) if x['n_call_after_agg']
+                   else ('face_3b', POS.get(agg), act))
     if t(x['flg_p_3bet']) and t(x['flg_p_4bet_def_opp']) and not limped:
         a = x['enum_p_4bet_action']
         out.append(('face_4b', POS.get(agg), {'R': 'r', 'C': 'c'}.get(a, 'f')))
@@ -112,27 +123,42 @@ def eff_stack(x, spot):
     return min(x['hero_stack'], v)
 
 
-SEAT_RE = re.compile(r'^Seat (\d+): (.+?) \((?:[€$£]?)([\d.,]+)(?:[€$£]?)\)\s*$')
-MONEY_RE = re.compile(r'[€$£]?(\d+(?:[.,]\d+)?)[€$£]')
+SEAT_RE = re.compile(r'^Seat (\d+): (.+?) \(\s*[€$£]?\s*([\d.,]+)\s*[€$£]?(?: in chips)?\)(.*)$')
+MONEY_RE = re.compile(r'[€$£]\s?(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s?[€$£]')
+POST_RE = re.compile(r'^(?:\d\d:\d\d:\d\d - )?(.+?):? [Pp]osts? (small blind|big blind|SB|BB)\b')
+CARD_RE = re.compile(r'\b([HDCS])(10|[2-9TJQKA])\b')            # cartes iPoker : H10, CK…
+START_RE = re.compile(r'^\*\*\* ?(ANTE/BLINDS|Blinds and button|HOLE CARDS|Hole cards|PRE-?FLOP|Preflop)', re.I)
+END_RE = re.compile(r'^\*\*\* ?SUMMARY', re.I)
+SKIP_RE = re.compile(r'^(Dealt in |Table Info|Uncalled|Main pot|Player Info)')
 LATE = ['UTG', 'UTG1', 'UTG2', 'LJ', 'HJ', 'CO', 'BU']   # positions avant les blindes, la dernière au bouton
 
 
 def hand_detail(history, hero, bb):
-    """Historique Winamax lisible pour le rapport : pseudos remplacés par la position (héros marqué), montants en bb,
-    en-tête et identifiants des joueurs retirés. None si le format n'est pas reconnu (autre room)."""
-    lines = history.replace('\r', '').split('\n')
-    seats, button = {}, None
-    for ln in lines:                       # liste des sièges : avant la première ligne « *** »
-        if ln.startswith('*** '): break
+    """Historique lisible pour le rapport (Winamax, Unibet, PokerStars, Betclic, iPoker) : pseudos remplacés par la
+    position (héros marqué), montants en bb, cartes normalisées. None si le format n'est pas reconnu."""
+    lines = [ln.strip() for ln in history.replace('\r', '').split('\n')]
+    seats, button, hero_name = {}, None, None
+    for ln in lines:                       # sièges : avant le résumé de fin de main
+        if END_RE.match(ln): break
         m = SEAT_RE.match(ln)
-        if m: seats[int(m.group(1))] = (m.group(2), float(m.group(3).replace(',', '.')))
+        if m:
+            n, extra = m.group(2), m.group(4)
+            seats[int(m.group(1))] = (n, float(m.group(3).replace(',', '.')))
+            if 'DEALER' in extra or 'BTN' in extra: button = int(m.group(1))
+            if 'Hero' in extra: hero_name = n
         b = re.search(r'Seat #(\d+) is the button', ln)
         if b: button = int(b.group(1))
-    sb = next((ln.split(' posts small blind')[0] for ln in lines if ' posts small blind' in ln), None)
-    bbp = next((ln.split(' posts big blind')[0] for ln in lines if ' posts big blind' in ln), None)
+        b = re.match(r'^(.+) has the button$', ln)
+        if b: button = next((k for k, v in seats.items() if v[0] == b.group(1)), button)
+    if not hero_name:
+        d = next((re.match(r'^Dealt to (.+?) \[', ln) for ln in lines if re.match(r'^Dealt to .+? \[', ln)), None)
+        hero_name = d.group(1) if d else None
+    posts = [(m.group(1), m.group(2)) for m in (POST_RE.match(ln) for ln in lines if 'out of position' not in ln) if m]
+    sb = next((n for n, k in posts if k in ('small blind', 'SB')), None)
+    bbp = next((n for n, k in posts if k in ('big blind', 'BB')), None)
     if not seats or button is None or bbp is None: return None
-    acted = [ln for ln in lines if not ln.startswith('Seat ') and not ln.startswith('Player Info')]
-    seats = {k: v for k, v in seats.items() if any(ln.startswith(v[0] + ' ') for ln in acted)}   # sans les absents
+    body = [ln for ln in lines if not ln.startswith('Seat ')]
+    seats = {k: v for k, v in seats.items() if any(v[0] + ' ' in ln or v[0] + ':' in ln for ln in body)}   # sans les absents
     order = sorted(seats)                  # sens horaire, en partant du siège après le bouton
     names = [seats[s][0] for s in [s for s in order if s > button] + [s for s in order if s <= button]]
     first = sb if sb in names else bbp
@@ -140,19 +166,24 @@ def hand_detail(history, hero, bb):
     i = names.index(first); names = names[i:] + names[:i]
     blinds = ['SB', 'BB'] if first == sb else ['BB']
     rest = names[len(blinds):]
-    late = LATE[-len(rest):] if rest else []
-    pos = dict(zip(names, blinds + late))
-    label = {n: (f'Héros ({p})' if n == hero else p) for n, p in pos.items()}
+    pos = dict(zip(names, blinds + (LATE[-len(rest):] if rest else [])))
+    label = {n: (f'Héros ({p})' if n == hero_name else p) for n, p in pos.items()}
     stacks = {n: st for n, st in seats.values()}
+    def cards(m): return '[' + CARD_RE.sub(lambda c: ('T' if c.group(2) == '10' else c.group(2)) + c.group(1).lower(), m.group(1)) + ']'
+    def money(m):
+        v = float((m.group(1) or m.group(2)).replace(',', '.')); return f'{v / bb:.1f} bb'
     def clean(s):
+        s = re.sub(r'^\d\d:\d\d:\d\d - ', '', s)
+        s = re.sub(r'\[([^\]]*)\]', cards, s)
         for n in sorted(label, key=len, reverse=True): s = s.replace(n, label[n])
-        return MONEY_RE.sub(lambda m: f"{float(m.group(1).replace(',', '.')) / bb:.1f} bb", s)
+        return MONEY_RE.sub(money, s)
     out = ['Tapis : ' + ' · '.join(f"{label[n]} {stacks[n] / bb:.0f}" for n in names if n in label)]
     started = False
     for ln in lines:
-        if ln.startswith('*** ANTE/BLINDS') or ln.startswith('*** PRE-FLOP') or ln.startswith('Dealt to'): started = True
-        if not started or not ln.strip(): continue
-        if ln.startswith('*** SUMMARY'): break
+        if END_RE.match(ln): break
+        if START_RE.match(ln): started = True
+        if not started or not ln or SKIP_RE.match(ln): continue
+        if ln.startswith('Dealt to ') and not (hero_name and ln.startswith(f'Dealt to {hero_name} [')): continue
         out.append(clean(ln))
     return out
 
