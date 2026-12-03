@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bilans · Rpok</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/bilan.css">
+</head>
+<body>
+  <main class="bl">
+    <header class="bl-head">
+      <a class="bl-back" href="index.html">← Ranges</a>
+      <div>
+        <h1>Bilans</h1>
+        <p id="bl-sub" class="bl-muted"></p>
+      </div>
+    </header>
+
+    <div id="bl-empty" class="bl-empty" hidden>
+      <h2>Pas encore de bilan</h2>
+      <p>Les bilans sont écrits par le débrief de session. Demande à Claude :
+        <em>« Débrief de la session d'hier avec le skill pt4-session »</em>, puis recharge la page.</p>
+    </div>
+
+    <div id="bl-content" hidden>
+      <section class="bl-kpis" id="bl-kpis" aria-label="Chiffres clés"></section>
+
+      <section class="bl-goals">
+        <article class="bl-card">
+          <h2>Objectifs de la prochaine session</h2>
+          <ul id="bl-next" class="bl-list"></ul>
+          <h3>Bilan de la dernière session</h3>
+          <ul id="bl-last" class="bl-list"></ul>
+        </article>
+        <article class="bl-card">
+          <h2>Objectifs de travail</h2>
+          <ul id="bl-work" class="bl-list"></ul>
+        </article>
+      </section>
+
+      <section class="bl-charts">
+        <article class="bl-card bl-wide">
+          <div class="bl-chart-head">
+            <h2>Note par session</h2>
+            <ul class="bl-legend" id="bl-note-legend"></ul>
+          </div>
+          <div class="bl-chart" id="ch-note"></div>
+        </article>
+        <article class="bl-card bl-wide">
+          <h2>Détail de la note</h2>
+          <div class="bl-multiples" id="ch-parts"></div>
+        </article>
+        <article class="bl-card">
+          <h2>Erreurs préflop (%)</h2>
+          <div class="bl-chart" id="ch-err"></div>
+        </article>
+        <article class="bl-card">
+          <div class="bl-chart-head">
+            <h2>Gagné et EV cumulés (bb)</h2>
+            <ul class="bl-legend" id="bl-res-legend"></ul>
+          </div>
+          <div class="bl-chart" id="ch-res"></div>
+        </article>
+        <article class="bl-card bl-wide" id="card-cool" hidden>
+          <h2>Cool down (ressenti, sur 10)</h2>
+          <div class="bl-multiples" id="ch-cool"></div>
+        </article>
+      </section>
+
+      <section>
+        <h2 class="bl-section">Journal des sessions</h2>
+        <div id="bl-journal" class="bl-journal"></div>
+      </section>
+    </div>
+  </main>
+  <div id="bl-tip" class="bl-tip" role="tooltip" hidden></div>
+
+  <!-- Données : généré par le skill pt4-session (bilan.py), ignoré par git. Absent = page vide. -->
+  <script src="js/bilans.js"></script>
+  <script src="js/bilan.js"></script>
+</body>
+</html>

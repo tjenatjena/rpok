@@ -986,6 +986,10 @@
     });
     stats.className = 'drill-errors';
     menu.appendChild(stats);
+    // Bilans de session (bilan.html), écrits par le débrief du skill pt4-session.
+    const bilans = button('Bilans', () => { location.href = 'bilan.html'; });
+    bilans.className = 'drill-errors';
+    menu.appendChild(bilans);
   }
 
   /* ---------- Journal du drill (réponses et archive) ---------- */

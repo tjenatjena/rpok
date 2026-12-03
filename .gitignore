@@ -7,3 +7,6 @@ rm/preflop/Masterclass_KT_Stats_GTO.xlsx
 # Rapports d'analyse PT4 (contiennent le pseudo du héros)
 analyse-pt4/
 __pycache__/
+
+# Bilans de session (généré par le skill pt4-session : résultats et numéros de main, usage local)
+js/bilans.js
