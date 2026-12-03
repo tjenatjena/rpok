@@ -21,6 +21,7 @@
     { id: 'all', label: 'ALL' },
     { id: 'allreg', label: 'ALL vs reg + Iso', direct: true },
     { id: 'leaks', label: 'Mes fuites' },
+    { id: 'bvb', label: 'Bataille de blindes' },
     { id: 'open', label: 'Open' },
     { id: 'threebet', label: '3b' },
     { id: 'bbdef', label: 'Def BB' },
@@ -200,11 +201,22 @@
   // null = toutes) et au vilain verrouillé en cliquant sur le sien (state.drillVillain, même format
   // que la question : position, ou « ouvreur+caller » pour le squeeze ; null = tous).
   // profileIds : profils acceptés (null = tous), voir drillProfileIds.
-  function drillSituationsFor(kind, profileIds, hero = state.drillHero, villain = state.drillVillain) {
+  // mode : mode du menu (le courant par défaut), dont MODE_FILTERS peut restreindre les situations.
+  function drillSituationsFor(kind, profileIds, hero = state.drillHero, villain = state.drillVillain, mode = state.drill) {
+    const keep = MODE_FILTERS[mode];
     return drillSituations(kind).filter((s) =>
       (!profileIds || profileIds.some((id) => s.byProfile[id])) && (!hero || s.hero === hero) &&
-      (!villain || s.villain === villain));
+      (!villain || s.villain === villain) && (!keep || keep(kind, s)));
   }
+
+  // Modes qui ne gardent qu'une partie des situations de leurs types de question.
+  // Bataille de blindes : la SB et la BB seules dans le coup (open de la SB, Def BB vs SB,
+  // Def vs 3b SB vs BB, iso BB vs SB).
+  const BLINDS = ['SB', 'BB'];
+  const MODE_FILTERS = {
+    bvb: (kind, s) => (kind === 'open' ? s.hero === 'SB'
+      : [s.hero].concat(s.villain ? s.villain.split('+') : []).every((p) => BLINDS.includes(p))),
+  };
 
   // Profils couverts par le choix du sous-menu (null = tous les profils).
   const drillProfileIds = (profile) => (profile ? [profile] : null);
@@ -235,8 +247,9 @@
     renderProfiles();
   }
 
-  // Types de question d'un mode du menu ('all', 'allreg' et 'leaks' = tous).
-  const drillKinds = (mode) => (['all', 'allreg', 'leaks'].includes(mode) ? Object.keys(DRILL_KINDS) : [mode]);
+  // Types de question d'un mode du menu ('all', 'allreg', 'leaks' et 'bvb' = tous ; 'bvb' n'en garde
+  // que les situations entre blindes, voir MODE_FILTERS).
+  const drillKinds = (mode) => (['all', 'allreg', 'leaks', 'bvb'].includes(mode) ? Object.keys(DRILL_KINDS) : [mode]);
 
   // Profils acceptés pour un type de question : ids (sous-menu ou verrou) s'il y en a, sinon en
   // 'allreg' vs. reg seulement, sauf l'iso (tous profils).
@@ -244,7 +257,7 @@
 
   // Profils proposés dans le sous-menu d'un mode : ceux qui ont au moins une range interrogeable.
   function drillProfiles(mode) {
-    return PROFILES.filter((p) => drillKinds(mode).some((k) => drillSituationsFor(k, drillProfileIds(p.id), null, null).length));
+    return PROFILES.filter((p) => drillKinds(mode).some((k) => drillSituationsFor(k, drillProfileIds(p.id), null, null, mode).length));
   }
 
   function newDrillQuestion() {
