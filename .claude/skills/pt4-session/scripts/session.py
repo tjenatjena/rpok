@@ -17,6 +17,9 @@ import argparse, datetime, json, os, re, subprocess, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'pt4-ranges', 'scripts'))
 import analyse as A
 import erreurs as E
+sys.path.insert(0, os.path.dirname(__file__))
+import quality as QL
+import bilan as BL
 
 POS = A.POS
 CUTOFF = 6            # heure locale de changement de journée
@@ -290,8 +293,10 @@ def main():
     L += [f"De {rows[0]['heure']} à {rows[-1]['heure']} (heure de {a.tz}, journée de {CUTOFF} h à {CUTOFF} h) · {hands} mains sur {tables} tables · "
           + ', '.join(f'{k} : {v}' for k, v in sorted(stakes.items())),
           f'Résultat : {won:+.1f} bb ({100 * won / hands:+.1f} bb/100), EV all-in {evw:+.1f} bb ({100 * evw / hands:+.1f} bb/100).', '']
+    ctx_end = len(L)
     stats, errors, mixed, skipped = {}, [], 0, {'tapis court': 0, 'spot non couvert': 0}
-    for x in rows:
+    checks = []   # [indice de la main, erreur ?] pour chaque décision contrôlée (discipline, quality.py)
+    for i, x in enumerate(rows):
         pos = POS.get(x['position'])
         if not pos: continue
         fish_blinds = 'fish' in (x['blinds_prof'] or '')
@@ -311,6 +316,7 @@ def main():
             if ref and next(iter(ref.values()), {}).get('union'): hr['union'] = True
             f, note = verdict(hr, act, fish_blinds)
             st = stats.setdefault(spot, [0, 0, 0]); st[0] += 1
+            checks.append([i, f <= 0])
             if f >= 0.995: continue
             if f > 0: st[1] += 1; mixed += 1; continue
             st[2] += 1
@@ -324,7 +330,10 @@ def main():
             if spot == 'face_open' and pos == 'BB' and hr.get('union'): note = (note + ' ; ' if note else '') + 'BB : stratégies pola et linéaire réunies'
             errors.append(dict(x=x, spot=spot, pos=pos, vil=vil, act=act, ref=hr, cost=cost, vprof=vprof, note=note, eff=eff))
     tot = sum(v[0] for v in stats.values()); nerr = sum(v[2] for v in stats.values())
-    L += ['## Bilan', '', '| Spot | Décisions | Mixtes | Erreurs | Drill |', '|---|---|---|---|---|']
+    qres = QL.section(A, var, rows, checks, nerr, tot, BL.load()['sessions'], day.isoformat())
+    big = qres['big'] if qres else []
+    if qres: L[ctx_end:ctx_end] = qres['lines']
+    L += ['## Bilan préflop', '', '| Spot | Décisions | Mixtes | Erreurs | Drill |', '|---|---|---|---|---|']
     for spot in LABEL:
         if spot in stats:
             n, m, e = stats[spot]; L.append(f'| {LABEL[spot]} | {n} | {m} | {e} | {DRILL[spot]} |')
@@ -356,17 +365,31 @@ def main():
     L += ['Références : chart vs. reg (open, 3bet, défense BB, défense vs 3bet), GTO Wizard NL50 (défense vs 4bet), site gto (squeeze), '
           'site profil 5-28 (iso, hors BB ; profil 0-50 face à un limpeur fish). 3bet IP / SB : call seulement avec un fish en blinde. Un écart volontaire contre un fish ou un nit '
           'n\'est pas forcément une erreur : regarder la colonne Vilain.', '']
-    if errors:   # historique de chaque main relevée, anonymisé (positions à la place des pseudos), montants en bb
-        ids = sorted({e['x']['id_hand'] for e in errors})
+    # historique de chaque main relevée (erreurs préflop, gros pots perdus), anonymisé, montants en bb ; une entrée par main
+    err_ids = {e['x']['id_hand'] for e in errors}
+    items = [('err', e['x'], e) for e in errors]
+    seen = set()
+    for x in big:
+        if x['id_hand'] not in err_ids and x['id_hand'] not in seen: items.append(('big', x, None)); seen.add(x['id_hand'])
+    big_ids = {x['id_hand'] for x in big}
+    if items:
+        ids = sorted({x['id_hand'] for _, x, _ in items})
         hist = {r['id_hand']: r['history'] for r in A.query(
             f"select id_hand, history from cash_hand_histories where id_hand in ({','.join(str(int(i)) for i in ids)})")}
         L += ['## Détail des mains', '']
-        for e in sorted(errors, key=lambda e: e['x']['heure'] if e['x']['heure'] >= f'{CUTOFF:02d}' else '~' + e['x']['heure']):
-            x = e['x']; a_, b_ = ACTNAME[e['spot']]
-            played = {'r': a_, 'c': b_, 'f': 'fold', 'limp': 'limp'}[e['act']]
-            L += [f"<a id=\"m{x['hand_no']}\"></a>", '',
-                  f"### {x['heure']} · {e['pos']} {LABEL[e['spot']].lower()}{' vs ' + e['vil'] if e['vil'] else ''} · {x['hand']} → {played} "
-                  f"(référence : {fmt_ref(e['ref'], e['spot'])})", '',
+        done = set()
+        for kind, x, e in sorted(items, key=lambda it: it[1]['heure'] if it[1]['heure'] >= f'{CUTOFF:02d}' else '~' + it[1]['heure']):
+            if x['id_hand'] in done: continue    # deux erreurs dans la même main : une seule entrée
+            done.add(x['id_hand'])
+            lost = f" · gros pot perdu ({x['won']:+.1f} bb, EV {x['ev']:+.1f} bb)" if x['id_hand'] in big_ids else ''
+            if kind == 'err':
+                a_, b_ = ACTNAME[e['spot']]
+                played = {'r': a_, 'c': b_, 'f': 'fold', 'limp': 'limp'}[e['act']]
+                title = (f"### {x['heure']} · {e['pos']} {LABEL[e['spot']].lower()}{' vs ' + e['vil'] if e['vil'] else ''} · {x['hand']} → {played} "
+                         f"(référence : {fmt_ref(e['ref'], e['spot'])}){lost}")
+            else:
+                title = f"### {x['heure']} · {POS.get(x['position'], '?')} · {x['hand']}{lost}"
+            L += [f"<a id=\"m{x['hand_no']}\"></a>", '', title, '',
                   f"Main n° {x['hand_no']} · {x['limit_name']} · table {x['table_name']}", '']
             det = hand_detail(hist.get(x['id_hand'], ''), hero, float(x['bb']))
             L += (['```'] + det + ['```'] if det else ['_Historique non lisible (format de room non géré)._']) + ['']
@@ -377,6 +400,22 @@ def main():
         res = tag_hands(ids)
         L += [f"Tag PT4 « {TAG} » (id {res['id_tag']}) : {res['n']} main(s) sur {len(ids)} taguée(s)"
               + (f" ; tags déjà présents conservés : {len(before)} main(s)" if before else '') + '.', '']
+    if qres:   # chiffres de la journée pour la page bilan.html (bilans.json -> js/bilans.js)
+        def err_item(e):
+            x = e['x']; a_, b_ = ACTNAME[e['spot']]
+            return {'heure': x['heure'], 'main_no': str(x['hand_no']), 'spot': f"{e['pos']} {LABEL[e['spot']].lower()}"
+                    + (f" vs {e['vil']}" if e['vil'] else ''), 'main': x['hand'],
+                    'joue': {'r': a_, 'c': b_, 'f': 'fold', 'limp': 'limp'}[e['act']], 'ref': fmt_ref(e['ref'], e['spot']),
+                    'vilain': PROF.get(e['vprof'], e['vprof']), 'cout': e['cost']}
+        BL.save_auto(day.isoformat(), {
+            'debut': rows[0]['heure'], 'fin': rows[-1]['heure'], 'mains': hands, 'tables': tables, 'limites': stakes,
+            'won': qres['won'], 'ev': qres['ev'], 'note': qres['note'], 'notes': qres['parts'], 'stats': qres['stats'],
+            'base': qres['base'],
+            'err': {'taux': round(100 * nerr / tot, 1) if tot else 0, 'n': nerr, 'tot': tot,
+                    'par_spot': {LABEL[s]: v[2] for s, v in stats.items()}},
+            'erreurs': [err_item(e) for e in sorted(errors, key=lambda e: e['x']['heure'] if e['x']['heure'] >= f'{CUTOFF:02d}' else '~' + e['x']['heure'])],
+            'gros_pots': [{'heure': x['heure'], 'main_no': str(x['hand_no']), 'pos': POS.get(x['position'], '?'), 'main': x['hand'],
+                           'won': round(x['won'], 1), 'ev': round(x['ev'], 1)} for x in big]})
     md = '\n'.join(L) + '\n'
     d = os.path.join(A.OUT_DIR, 'sessions'); os.makedirs(d, exist_ok=True)
     open(os.path.join(d, f'{day.isoformat()}.md'), 'w', encoding='utf-8').write(md)
