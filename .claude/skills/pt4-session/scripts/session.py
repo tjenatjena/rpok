@@ -61,6 +61,12 @@ select s.id_hand, s.hand_no, to_char((s.date_played at time zone 'UTC') at time 
             < (case s.position when 9 then 8 when 8 then 9 else 7 - s.position end)
           and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
             > (case s.val_p_raise_aggressor_pos when 9 then 8 when 8 then 9 else 7 - s.val_p_raise_aggressor_pos end)) n_ccall_before,
+       (select o.position from s o where o.id_hand = s.id_hand and o.flg_p_ccall and o.who <> 'hero'
+          and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
+            < (case s.position when 9 then 8 when 8 then 9 else 7 - s.position end)
+          and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
+            > (case s.val_p_raise_aggressor_pos when 9 then 8 when 8 then 9 else 7 - s.val_p_raise_aggressor_pos end)
+          limit 1) caller_pos,
        (select count(*) from s o where o.id_hand = s.id_hand and o.cnt_p_call > 0 and o.who <> 'hero'
           and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
             > (case s.val_p_raise_aggressor_pos when 9 then 8 when 8 then 9 else 7 - s.val_p_raise_aggressor_pos end)) n_call_after_agg,
@@ -84,6 +90,16 @@ def iso_fish():
           "console.log(JSON.stringify(o))")
     raw = json.loads(subprocess.run(['node', '-e', js], cwd=A.ROOT, capture_output=True, text=True, encoding='utf-8', check=True).stdout)
     return {h: E.chart_from_site(acts, {'iso', 'large'}, {'call'}) for h, acts in raw.items()}
+
+
+def squeeze_refs():
+    """Squeeze du site (profil gto) par (héros, ouvreur, caller) : la position du caller compte (ex. BB vs CO + BU
+    n'est pas BB vs CO + SB). Un trio absent du site n'a pas de référence."""
+    js = ("global.window={};require('./js/ranges.js');const S=window.RANGES.squeeze;const o={};"
+          "for(const h in S)for(const op in S[h])for(const c in S[h][op]){const g=S[h][op][c].gto;if(g)o[h+'|'+op+'|'+c]=g.actions}"
+          "console.log(JSON.stringify(o))")
+    raw = json.loads(subprocess.run(['node', '-e', js], cwd=A.ROOT, capture_output=True, text=True, encoding='utf-8', check=True).stdout)
+    return {tuple(k.split('|')): E.chart_from_site(acts, {'squeeze'}, {'call'}) for k, acts in raw.items()}
 
 
 def decisions(x):
@@ -261,6 +277,7 @@ def main():
             var.update(t0=t0.isoformat(' '), t1=t1.isoformat(' ')); rows = A.query(SQL, **var)
     refs = E.references(E.site_ranges())
     ISO_FISH = iso_fish()
+    SQZ = squeeze_refs()
     EV = ev_table()
     L = [f'# Contrôle préflop — journée du {day.isoformat()}', '']
     if fallback: L += [f'> {fallback}', '']
@@ -280,6 +297,9 @@ def main():
         fish_blinds = 'fish' in (x['blinds_prof'] or '')
         for spot, vil, act in decisions(x):
             ref = refs.get((spot, pos, vil))
+            if spot == 'squeeze':
+                caller = POS.get(x['caller_pos'])
+                ref = SQZ.get((pos, vil, caller)); vil = f'{vil} + {caller}'
             iso_note = ''
             if spot == 'iso' and x['limp_prof'] == 'fish' and pos in ISO_FISH:
                 ref, iso_note = ISO_FISH[pos], 'référence iso = profil 0-50 (limpeur fish)'
