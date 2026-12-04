@@ -59,7 +59,7 @@
     ? next.map((o) => `<li><span class="ico muted">○</span><span>${esc(o.texte)}${fmtGoal(o)}</span></li>`).join('')
     : '<li class="none">Fixés au prochain débrief.</li>';
   const ev = last.bilan_objectifs || [];
-  const ICO = { atteint: ['good', '✓'], 'manqué': ['critical', '✗'] };
+  const ICO = { atteint: ['good', '✓'], partiel: ['warning', '◐'], 'manqué': ['critical', '✗'] };
   $('#bl-last').innerHTML = ev.length
     ? ev.map((o) => { const [k, i] = ICO[o.statut] || ['muted', '?'];
         return `<li><span class="ico ${k}">${i}</span><span>${esc(o.texte)} <span class="meta">· ${esc(o.statut)}${o.valeur != null ? ' (' + num(o.valeur) + ')' : ''}</span></span></li>`; }).join('')

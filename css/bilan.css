@@ -74,6 +74,7 @@ h3 { font-size: .8rem; color: var(--muted); font-weight: 500; margin-top: 14px; 
 .bl-list .ico { flex: none; width: 18px; text-align: center; font-weight: 700; }
 .bl-list .ico.good { color: var(--good); }
 .bl-list .ico.critical { color: var(--critical); }
+.bl-list .ico.warning { color: var(--warning); }
 .bl-list .ico.muted { color: var(--muted); }
 .bl-list .meta { color: var(--muted); font-size: .78rem; }
 .bl-list .none { color: var(--muted); font-style: italic; }

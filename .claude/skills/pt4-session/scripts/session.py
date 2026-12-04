@@ -73,6 +73,9 @@ select s.id_hand, s.hand_no, to_char((s.date_played at time zone 'UTC') at time 
        (select count(*) from s o where o.id_hand = s.id_hand and o.cnt_p_call > 0 and o.who <> 'hero'
           and (case o.position when 9 then 8 when 8 then 9 else 7 - o.position end)
             > (case s.val_p_raise_aggressor_pos when 9 then 8 when 8 then 9 else 7 - s.val_p_raise_aggressor_pos end)) n_call_after_agg,
+       (select count(*) from s o where o.id_hand = s.id_hand and o.flg_blind_db and o.who <> 'hero') n_post,
+       (select count(*) from s o where o.id_hand = s.id_hand and o.cnt_p_call > 0 and o.who <> 'hero'
+          and o.position <> s.val_p_raise_aggressor_pos) n_call_others,
        (select string_agg(o.who, ',') from s o where o.id_hand = s.id_hand and o.position in (8, 9) and o.who <> 'hero') blinds_prof
 from s join lookup_hole_cards h on h.id_holecard = s.id_holecard and h.id_gametype = 1
 where s.who = 'hero' order by s.date_played"""
@@ -111,7 +114,8 @@ def decisions(x):
     # qui fait face à une relance (ex. BB face à limp + iso du BU, qui passait pour une défense BB vs open).
     out, agg, limped = [], x['agg'], (x['n_limp'] or 0) > 0
     if t(x['flg_p_open_opp']):
-        out.append(('open', None, 'r' if t(x['flg_p_open']) else 'limp' if t(x['flg_p_limp']) else 'f'))
+        # une blinde postée hors position (flg_blind_db) est une BB de plus, vivante : pot et range d'open différents
+        out.append(('open_post' if x['n_post'] else 'open', None, 'r' if t(x['flg_p_open']) else 'limp' if t(x['flg_p_limp']) else 'f'))
     if t(x['flg_p_3bet_opp']) and not t(x['flg_p_squeeze_opp']) and x['cnt_p_face_limpers'] == 0 and agg in OPENERS and not t(x['flg_p_first_raise']):
         act = 'r' if t(x['flg_p_3bet']) else 'c' if x['cnt_p_call'] > 0 else 'f'
         out.append(('face_iso', None, act) if limped else ('face_open', POS.get(agg), act))   # face à un iso : sans référence
@@ -130,7 +134,8 @@ def decisions(x):
                    else ('face_3b', POS.get(agg), act))
     if t(x['flg_p_3bet']) and t(x['flg_p_4bet_def_opp']) and not limped:
         a = x['enum_p_4bet_action']
-        out.append(('face_4b', POS.get(agg), {'R': 'r', 'C': 'c'}.get(a, 'f')))
+        # un autre joueur a payé (le 3bet du héros, ou l'open avant lui) : 4bet multiway, sans référence (GTOW heads-up)
+        out.append(('face_4b_multi' if x['n_call_others'] else 'face_4b', POS.get(agg), {'R': 'r', 'C': 'c'}.get(a, 'f')))
     return out
 
 
