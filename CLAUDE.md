@@ -79,7 +79,7 @@ Le menu ne montre que les profils qui ont une range pour le spot affiché (vs. r
 | `aggro` | vs. aggro | -1 |
 | `gto` | vs. reg (stratégie de base, par défaut) | 0 |
 | `lin` | vs. reg linéaire | — |
-| `fish` | vs. fish / nit (sur l'open, fusion de passif et nit) | +1 |
+| `fish` | vs. fish (sur l'open de LJ à CO, couvre aussi les nits ; BU et SB ont leur couche `nit`) | +1 |
 | `nit` | vs. nit | +2 |
 | `supernit` | vs. super nit | +3 |
 | `limp528` | vs. 5-28 (joueur à 5 % PR / 28 % limp) | — |
