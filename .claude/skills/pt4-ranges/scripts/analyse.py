@@ -171,7 +171,7 @@ def all_hands():
 
 # Onglets Opening du chart en couches de profil (actions « vs. aggro », « vs. reg », « vs. fish ») :
 # range vs. reg = couches aggro + reg ; la couche fish (mains ouvertes en plus face aux fish) est ignorée.
-FISH_LAYER = ('vs. fish', 'vs fish')
+FISH_LAYER = ('vs. fish', 'vs fish', 'vs. nit', 'vs nit')   # couches exploit hors chart vs. reg
 
 def open_range(d):
     d = {h: {a: f for a, f in x.items() if not a.lower().startswith(FISH_LAYER)} for h, x in (d or {}).items()}

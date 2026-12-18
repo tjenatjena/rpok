@@ -1,6 +1,6 @@
 """Reporte les ranges de rm/preflop/NL50.rm dans js/ranges.js :
-profil gto : opens LJ à SB (onglet en couches « vs. aggro » / « vs. reg » / « vs. fish » : profils aggro, gto = aggro + reg,
-fish = les trois, remplacent aussi les profils aggro / fish de l'open), 3bet (callfish en marque), défense BB (3bpol / 3blin / call), défense vs 3bet (4bet / 4betlight / call),
+profil gto : opens LJ à SB (onglet en couches « vs. aggro » / « vs. reg » / « vs. fish » / « vs. nit » : profils aggro, gto = aggro + reg,
+fish = les trois premières, nit = les quatre (BU, SB), remplacent aussi les profils aggro / fish / nit de l'open), 3bet (callfish en marque), défense BB (3bpol / 3blin / call), défense vs 3bet (4bet / 4betlight / call),
 squeeze (squeeze / call / callwhale) ;
 iso : profils limp528 / limp050 de HJ à SB et BB vs IP, limp0100 / limp1660 / limp037 en BB vs SB (dossier Iso).
 Usage : python -I -X utf8 .claude/skills/pt4-ranges/scripts/port_site.py [--write]  (sans --write : aperçu)
@@ -93,13 +93,16 @@ def block(ind, size, actions, extra=None, notes=None, prof='gto'):
 
 ENTRIES = []   # (section, hero, villain|None, indent, texte)
 OPENERS = ['LJ', 'HJ', 'CO', 'BU', 'SB']
-LAYERS = {'aggro': {'vs. aggro'}, 'gto': {'vs. aggro', 'vs. reg'}, 'fish': {'vs. aggro', 'vs. reg', 'vs. fish'}}
+LAYERS = {'aggro': {'vs. aggro'}, 'gto': {'vs. aggro', 'vs. reg'}, 'fish': {'vs. aggro', 'vs. reg', 'vs. fish'},
+          'nit': {'vs. aggro', 'vs. reg', 'vs. fish', 'vs. nit'}}   # nit : seulement si l'onglet a la couche « vs. nit »
 OPEN_LAYERS = {}   # position -> {profil: range} quand l'onglet Opening est en couches de profil
 for p in OPENERS:
     d = tab('Opening', p)
     if {a for x in d.values() for a in x} & {'vs. aggro', 'vs. fish'}:   # « vs. reg » seul = une seule range
         # couches emboîtées : aggro = « vs. aggro », gto (vs. reg) = aggro + reg, fish = les trois
-        lay = {k: {h: sum(f for a, f in x.items() if a in keep) for h, x in d.items()} for k, keep in LAYERS.items()}
+        acts = {a for x in d.values() for a in x}
+        lay = {k: {h: sum(f for a, f in x.items() if a in keep) for h, x in d.items()} for k, keep in LAYERS.items()
+               if k != 'nit' or 'vs. nit' in acts}
         OPEN_LAYERS[p] = lay; gto = lay['gto']
     else:
         gto = {h: sum(x.values()) for h, x in d.items()}
@@ -200,7 +203,7 @@ for section, hero, vil, ind, text in ENTRIES:
 
 # Profils aggro / fish des opens en couches : remplacent les blocs existants (repris de MC26+W25.rm).
 for hero, lay in OPEN_LAYERS.items():
-    for prof in ('aggro', 'fish'):
+    for prof in [k for k in ('aggro', 'fish', 'nit') if k in lay]:
         s0, s1 = span(src, '\n  open: {\n', 0, len(src), '\n  },\n')
         h0, h1 = span(src, f'\n    {hero}: {{\n', s0, s1, '\n    },\n')
         text = block(6, 3 if hero == 'SB' else 2.5, [('raise', lay[prof])], prof=prof)

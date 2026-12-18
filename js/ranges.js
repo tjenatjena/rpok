@@ -294,7 +294,13 @@ window.RANGES = {
       fish: {
         size: 2.5,
         actions: {
-          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T3s+, 95s+, 85s+, 74s+, 64s+, 53s+, A2o+, K5o+, Q8o+, J8o+, T8o+, 98o, 87o',
+          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T3s+, 95s+, 85s+, 74s+, 64s+, 53s+, 43s, A2o+, K5o+, Q8o+, J8o+, T8o+, 98o, 87o',
+        },
+      },
+      nit: {
+        size: 2.5,
+        actions: {
+          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T2s+, 92s+, 82s+, 72s+, 62s+, 52s+, 42s+, 32s, A2o+, K2o+, Q2o+, J6o+, T6o+, 96o+, 86o+, 76o, 65o',
         },
       },
     },
@@ -327,6 +333,12 @@ window.RANGES = {
         size: 3,
         actions: {
           raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T2s+, 93s+, 84s+, 74s+, 63s+, 53s+, 43s, A2o+, K5o+, Q7o+, J7o+, T7o+, 97o+, 86o+, 76o, 65o',
+        },
+      },
+      nit: {
+        size: 3,
+        actions: {
+          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T2s+, 92s+, 82s+, 72s+, 62s+, 52s+, 42s+, 32s, A2o+, K2o+, Q2o+, J2o+, T6o+, 96o+, 86o+, 75o+, 65o, 54o',
         },
       },
     },
