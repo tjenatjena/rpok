@@ -18,7 +18,7 @@
  * Chaque position a une entrée par profil de joueurs à la table (voir CLAUDE.md) :
  *   aggro : vs. aggro       gto : vs. reg (stratégie de base)    lin : vs. reg linéaire
  *   fish  : vs. fish        nit : vs. nit                         supernit : vs. super nit
- * (les opens n'ont plus que aggro, gto et fish : passif et nit y sont fusionnés dans fish)
+ * (les opens ont aggro, gto et fish, plus nit en BU et SB ; de LJ à CO, fish couvre aussi les nits)
  * Positions : UTG, UTG1, UTG2 (9-max seulement), puis LJ, HJ, CO, BU, SB, BB (6-max et 9-max).
  * Un profil absent n'est pas proposé dans le menu pour ce spot (la range gto est affichée à la place).
  *
