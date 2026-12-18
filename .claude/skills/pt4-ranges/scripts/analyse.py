@@ -166,7 +166,12 @@ def all_hands():
             out.append(a + b if i == j else (a + b + 's' if i < j else b + a + 'o'))
     return out
 
+# Onglets Opening du chart en couches de profil (actions « vs. aggro », « vs. reg », « vs. fish ») :
+# range vs. reg = couches aggro + reg ; la couche fish (mains ouvertes en plus face aux fish) est ignorée.
+FISH_LAYER = ('vs. fish', 'vs fish')
+
 def open_range(d):
+    d = {h: {a: f for a, f in x.items() if not a.lower().startswith(FISH_LAYER)} for h, x in (d or {}).items()}
     return {h: sum(x.get(b, 0) for b in ('r',)) for h, x in simple(d).items()}
 
 def references(chart_name):

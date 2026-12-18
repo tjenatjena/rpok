@@ -174,32 +174,31 @@ window.RANGES = {
       aggro: {
         size: 2.5,
         actions: {
-          raise: '99+, ' +
-                 'A8s+, A5s, KTs+, ' +
-                 'AQo+, KQo, ' +
-                 'A7s:0.5, A6s:0.5, A4s:0.5, A3s:0.5, QJs:0.5, QTs:0.5, AJo:0.5, JTs:0.5, 88:0.5',
+          raise:   '99+, A8s+, A5s-A4s, KTs+, QJs, AJo+, KQo',
         },
       },
       gto: {
         size: 2.5,
         notes: [
-          "Open visé : 17,2 % | GTO Wizard : 17,8 % | Kill Tilt vs. reg : 14,2 % | regs NL10+ : 17,5 %",
-          "- Field face à l'open : tout le monde folde 33 % / 3bet 24 % / call 43 %, contre 53 / 34 / 13 en GTO -> moins de 3bets mais beaucoup de calls : les deux se compensent, range proche de GTO",
-          "- Borders du 29/11/2026 : 55 à 100 % (+0,4 bb sur 49 opens, paires voisines gagnantes), KJo à 100 % (GTOW 100 %) ; QJo reste foldée (GTOW 54 %, -1,8 bb sur 20 opens)",
-          "- 66 gardé malgré GTOW 35 % (+2,5 bb sur 40 opens) ; connecteurs suited foldés (perdants en early dans ta base)",
-          "Source : analyse des borders du 29/11/2026 (borders.py : GTO Wizard × Kill Tilt, réactions du field PT4 NL10+, tes résultats toutes limites 6-max, range rendue linéaire : kicker, écart et suited). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
+          "Open vs. reg : 16,4 % | GTO Wizard : 17,8 % | borders.py : 17,2 % | Kill Tilt vs. reg : 14,2 %",
+          "Couches de profil (vs. reg = aggro + reg, fish = les trois)",
+          "- vs. aggro (10,0 %) : 99+, A8s+, A5s-A4s, KTs+, QJs, AJo+, KQo",
+          "- vs. reg (+6,5 % → 16,4 %) : 88-66, A7s-A6s, A3s-A2s, K9s-K6s, QTs-Q9s, JTs, ATo, KJo",
+          "- vs. fish (+8,7 % → 25,2 %) : 55-22, K5s-K4s, Q8s, J9s, T8s+, 98s, 87s, 76s, 65s, 54s, A9o, KTo, QTo+",
+          "Pourquoi",
+          "- Field face à l'open : tout le monde folde 32 % / 3bet 25 % / call 43 %, contre 53 / 34 / 13 en GTO -> moins de 3bets mais beaucoup de calls",
+          "- vs. reg ~1 pt sous GTO : mains EV 0 qui jouent mal multiway (55-22, K5s-K4s, T9s, offsuit KTo / QJo / A9o) seulement vs. fish",
+          "- 66 gardé malgré GTOW 36 % (+2,5 bb sur 40 opens)",
+          "Source : couches faites le 18/12/2026 selon l'EV GTO Wizard de chaque main (labels de GTOW.rm) ; réactions du field : borders.py du 18/12/2026 (PT4 NL10+). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
         ],
         actions: {
-          raise:   '55+, A2s+, K5s+, Q9s+, JTs, ATo+, KJo+',
+          raise:   '66+, A2s+, K6s+, Q9s+, JTs, ATo+, KJo+',
         },
       },
       fish: {
         size: 2.5,
         actions: {
-          raise: '66+, ' +
-                 'A2s+, K5s+, Q9s+, JTs, T9s, 76s, 65s, ' +
-                 'ATo+, KTo+, QJo, ' +
-                 '98s:0.5, 87s:0.5, 55:0.5, 54s:0.5, 44:0.5',
+          raise:   '22+, A2s+, K4s+, Q8s+, J9s+, T8s+, 98s, 87s, 76s, 65s, 54s, A9o+, KTo+, QTo+',
         },
       },
     },
@@ -207,32 +206,31 @@ window.RANGES = {
       aggro: {
         size: 2.5,
         actions: {
-          raise: '88+, ' +
-                 'A3s+, KTs+, QTs+, JTs, ' +
-                 'AJo+, KQo, ' +
-                 'A2s:0.5, 77:0.5',
+          raise:   '88+, A3s+, KTs+, QTs+, JTs, AJo+, KQo',
         },
       },
       gto: {
         size: 2.5,
         notes: [
-          "Open visé : 22,0 % | GTO Wizard : 21,8 % | Kill Tilt vs. reg : 19,5 % | regs NL10+ : 21,8 %",
-          "- Field face à l'open : tout le monde folde 38 % / 3bet 21 % / call 40 %, contre 53 / 33 / 14 en GTO -> moins de 3bets : un peu plus large que GTO",
-          "- Borders du 29/11/2026 : KTo et K4s à 100 % (GTOW 91 / 39 %, base KT), QTo et A9o ajoutés (GTOW 65 / 54 %), 55 à 100 % (ouvert en LJ) ; A5o laissé de côté (GTOW 34 %)",
-          "- Connecteurs suited 54s-98s foldés : ta pire famille en HJ (-2,9 bb/open par rapport à GTO sur 124 opens)",
-          "Source : analyse des borders du 29/11/2026 (borders.py : GTO Wizard × Kill Tilt, réactions du field PT4 NL10+, tes résultats toutes limites 6-max, range rendue linéaire : kicker, écart et suited). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
+          "Open vs. reg : 19,9 % | GTO Wizard : 21,8 % | borders.py : 21,3 % | Kill Tilt vs. reg : 19,5 %",
+          "Couches de profil (vs. reg = aggro + reg, fish = les trois)",
+          "- vs. aggro (11,9 %) : 88+, A3s+, KTs+, QTs+, JTs, AJo+, KQo",
+          "- vs. reg (+8,0 % → 19,9 %) : 77-55, A2s, K9s-K5s, Q9s-Q8s, J9s, T9s, ATo, KJo-KTo, QJo",
+          "- vs. fish (+9,2 % → 29,1 %) : 44-22, K4s, Q7s-Q5s, J8s, T8s, 98s, 87s, 76s, 65s, 54s, A9o-A8o, A5o, QTo, JTo",
+          "Pourquoi",
+          "- Field face à l'open : tout le monde folde 37 % / 3bet 22 % / call 41 %, contre 53 / 33 / 14 en GTO -> moins de 3bets mais beaucoup de calls",
+          "- vs. reg ~2 pts sous GTO : 44-22, A9o, QTo, K4s (EV 0) seulement vs. fish",
+          "- Connecteurs suited 54s-98s seulement vs. fish : ta pire famille en HJ (-2,9 bb/open par rapport à GTO sur 124 opens)",
+          "Source : couches faites le 18/12/2026 selon l'EV GTO Wizard de chaque main (labels de GTOW.rm) ; réactions du field : borders.py du 18/12/2026 (PT4 NL10+). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
         ],
         actions: {
-          raise:   '55+, A2s+, K4s+, Q8s+, J9s+, T9s, A9o+, KTo+, QJo',
+          raise:   '55+, A2s+, K5s+, Q8s+, J9s+, T9s, ATo+, KTo+, QJo',
         },
       },
       fish: {
         size: 2.5,
         actions: {
-          raise: '66+, ' +
-                 'A2s+, K4s+, Q8s+, J9s+, T9s, 76s, 65s, 54s, ' +
-                 'A9o+, KTo+, QTo+, ' +
-                 'K3s:0.5, 98s:0.5, A8o:0.5, 87s:0.5, A5o:0.5, 55:0.5, 44:0.5, 33:0.5',
+          raise:   '22+, A2s+, K4s+, Q5s+, J8s+, T8s+, 98s, 87s, 76s, 65s, 54s, A8o+, A5o, KTo+, QTo+, JTo',
         },
       },
     },
@@ -240,32 +238,31 @@ window.RANGES = {
       aggro: {
         size: 2.5,
         actions: {
-          raise: '66+, ' +
-                 'A2s+, KTs+, QTs+, JTs, ' +
-                 'ATo+, KJo+, QJo, ' +
-                 'K9s:0.5, K8s:0.5, Q9s:0.5, J9s:0.5, KTo:0.5, T9s:0.5',
+          raise:   '66+, A2s+, K8s+, Q9s+, J9s+, T9s, ATo+, KJo+, QJo',
         },
       },
       gto: {
         size: 2.5,
         notes: [
-          "Open visé : 30,0 % | GTO Wizard : 29,0 % | Kill Tilt vs. reg : 25,0 % | regs NL10+ : 26,6 %",
-          "- Field face à l'open : tout le monde folde 42 % / 3bet 20 % / call 37 %, contre 53 / 31 / 16 en GTO -> moins de 3bets : un peu plus large que GTO",
-          "- Borders du 29/11/2026 : A8o à 100 %, A5o (GTOW 82 %, bloqueur + roue), K9o (GTOW 43 %), K2s, Q4s, connecteurs 87s, 76s, 65s (GTOW 33-35 %, pris dans l'ordre 87s > 76s > 65s)",
-          "- Restent foldés : 22, 33 (GTOW 38-39 %, petites paires négatives), 97s, 86s, T7s, A7o, A6o, 54s",
-          "Source : analyse des borders du 29/11/2026 (borders.py : GTO Wizard × Kill Tilt, réactions du field PT4 NL10+, tes résultats toutes limites 6-max, range rendue linéaire : kicker, écart et suited). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
+          "Open vs. reg : 27,9 % | GTO Wizard : 29,0 % | borders.py : 28,5 % | Kill Tilt vs. reg : 25,0 %",
+          "Couches de profil (vs. reg = aggro + reg, fish = les trois)",
+          "- vs. aggro (17,3 %) : 66+, A2s+, K8s+, Q9s+, J9s+, T9s, ATo+, KJo+, QJo",
+          "- vs. reg (+10,6 % → 27,9 %) : 55-44, K7s-K3s, Q8s-Q5s, J8s-J7s, T8s, 98s, 87s, A9o-A8o, A5o, KTo, QTo, JTo",
+          "- vs. fish (+10,0 % → 37,9 %) : 33-22, K2s, Q4s, J6s, T7s, 97s, 86s, 76s, 65s, 54s, A7o-A6o, A4o, K9o, Q9o, J9o, T9o",
+          "Pourquoi",
+          "- Field face à l'open : tout le monde folde 42 % / 3bet 21 % / call 38 %, contre 53 / 31 / 16 en GTO -> moins de 3bets",
+          "- vs. reg ~1 pt sous GTO : 33-22, 76s-65s, K9o, K2s, Q4s (GTOW 16-43 %) seulement vs. fish ; 87s gardé (98s ≥ 87s ≥ 76s)",
+          "- vs. aggro = mains d'EV GTOW ≥ +0,05, comme en HJ",
+          "Source : couches faites le 18/12/2026 selon l'EV GTO Wizard de chaque main (labels de GTOW.rm) ; réactions du field : borders.py du 18/12/2026 (PT4 NL10+). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
         ],
         actions: {
-          raise:   '44+, A2s+, K2s+, Q4s+, J7s+, T8s+, 98s, 87s, 76s, 65s, A8o+, A5o, K9o+, QTo+, JTo',
+          raise:   '44+, A2s+, K3s+, Q5s+, J7s+, T8s+, 98s, 87s, A8o+, A5o, KTo+, QTo+, JTo',
         },
       },
       fish: {
         size: 2.5,
         actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q6s+, J7s+, T8s+, 97s+, 87s, 76s, 65s, 54s, ' +
-                 'A7o+, A5o, K9o+, QTo+, JTo, ' +
-                 'Q5s:0.5, T7s:0.5, A6o:0.5',
+          raise:   '22+, A2s+, K2s+, Q4s+, J6s+, T7s+, 97s+, 86s+, 76s, 65s, 54s, A4o+, K9o+, Q9o+, J9o+, T9o',
         },
       },
     },
@@ -273,32 +270,31 @@ window.RANGES = {
       aggro: {
         size: 2.5,
         actions: {
-          raise: '44+, ' +
-                 'A2s+, K8s+, Q9s+, J9s+, T9s, 98s, 87s, ' +
-                 'A9o+, KTo+, QTo+, JTo, ' +
-                 'K7s:0.5, K6s:0.5, K5s:0.5, K4s:0.5, K3s:0.5, K2s:0.5, Q8s:0.5, Q7s:0.5, Q6s:0.5, J8s:0.5, T8s:0.5, T7s:0.5, 97s:0.5, A8o:0.5, 76s:0.5, 65s:0.5, 33:0.5, 22:0.5',
+          raise:   '44+, A2s+, K3s+, Q7s+, J8s+, T8s+, 98s, A9o+, KTo+, QTo+, JTo',
         },
       },
       gto: {
         size: 2.5,
         notes: [
-          "Open visé : 45,4 % | GTO Wizard : 41,6 % | Kill Tilt vs. reg : 41,5 % | regs NL10+ : 38,6 %",
-          "- Field face à l'open : tout le monde folde 49 % / 3bet 17,5 % / call 33 %, contre 52 / 27,5 / 20 en GTO -> beaucoup moins de 3bets : vol rentable",
-          "- BB vs BU : défend comme GTO (37 % contre 38 %) mais 3bette 9 % contre 14 % ; SB vs BU 3bette 9,5 % contre 15,5 %",
-          "- Borders du 29/11/2026 : suited ajoutés T5s, T4s, 95s, 85s, 64s, 53s, 43s, J3s, J2s (KT vs fish, peu de 3bets au BU ; GTOW n'en ouvre aucun sauf T5s 19 % et 85s 10 %) ; K7o gardé (GTOW 25 %) ; T8o, J8o, 98o laissés de côté (GTOW 47 / 20 / 18 %) ; A2o retiré (GTOW 0 %)",
-          "Source : analyse des borders du 29/11/2026 (borders.py : GTO Wizard × Kill Tilt, réactions du field PT4 NL10+, tes résultats toutes limites 6-max, range rendue linéaire : kicker, écart et suited). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
+          "Open vs. reg : 41,5 % | GTO Wizard : 41,6 % | borders.py : 46,0 % | Kill Tilt vs. reg : 41,5 %",
+          "Couches de profil (vs. reg = aggro + reg, fish = les trois)",
+          "- vs. aggro (24,9 %) : 44+, A2s+, K3s+, Q7s+, J8s+, T8s+, 98s, A9o+, KTo+, QTo+, JTo",
+          "- vs. reg (+16,6 % → 41,5 %) : 33-22, K2s, Q6s-Q3s, J7s-J4s, T7s-T6s, 97s-96s, 86s+, 75s+, 65s, 54s, A8o-A3o, K9o-K8o, Q9o, J9o, T9o",
+          "- vs. fish (+11,5 % → 52,9 %) : Q2s, J3s-J2s, T5s-T3s, 95s, 85s, 74s, 64s, 53s, A2o, K7o-K5o, Q8o, J8o, T8o, 98o, 87o",
+          "Pourquoi",
+          "- Field face à l'open : tout le monde folde 49 % / 3bet 17 % / call 34 %, contre 52 / 27,5 / 20 en GTO -> beaucoup moins de 3bets (BB 9 % contre 14, SB 9,5 contre 15,5) : vol rentable",
+          "- vs. reg = GTO : les suited faibles ouverts par Kill Tilt vs. fish (T5s-T3s, J3s-J2s, 95s, 85s, 74s, 64s, 53s) et les offsuit T8o, J8o, 98o, K7o-K5o seulement vs. fish ; 43s retiré",
+          "- A8o en vs. reg (même EV que 87s, 97s, K2s, Q6s, T7s : une suited joue mieux les pots 3bettés)",
+          "Source : couches faites le 18/12/2026 selon l'EV GTO Wizard de chaque main (labels de GTOW.rm) ; réactions du field : borders.py du 18/12/2026 (PT4 NL10+). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
         ],
         actions: {
-          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T4s+, 95s+, 85s+, 75s+, 64s+, 53s+, 43s, A3o+, K7o+, Q9o+, J9o+, T9o',
+          raise:   '22+, A2s+, K2s+, Q3s+, J4s+, T6s+, 96s+, 86s+, 75s+, 65s, 54s, A3o+, K8o+, Q9o+, J9o+, T9o',
         },
       },
       fish: {
         size: 2.5,
         actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J4s+, T5s+, 96s+, 85s+, 75s+, 65s, 54s, ' +
-                 'A3o+, K7o+, Q8o+, J8o+, T8o+, 98o, ' +
-                 'J3s:0.5, J2s:0.5, T4s:0.5, T3s:0.5, 95s:0.5, Q7o:0.5, J7o:0.5, T7o:0.5, 97o:0.5, 87o:0.5, 74s:0.5, K6o:0.5, Q6o:0.5, 76o:0.5, 64s:0.5, K5o:0.5, 65o:0.5, 53s:0.5, K4o:0.5, 43s:0.5, K3o:0.5, A2o:0.5, K2o:0.5',
+          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T3s+, 95s+, 85s+, 74s+, 64s+, 53s+, A2o+, K5o+, Q8o+, J8o+, T8o+, 98o, 87o',
         },
       },
     },
@@ -306,32 +302,31 @@ window.RANGES = {
       aggro: {
         size: 3,
         actions: {
-          raise: '22+, ' +
-                 'A2s+, K8s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, 65s, ' +
-                 'A9o+, KTo+, QTo+, JTo, ' +
-                 'K7s:0.5, K6s:0.5, K5s:0.5, K4s:0.5, K3s:0.5, K2s:0.5, Q8s:0.5, Q7s:0.5, Q6s:0.5, Q5s:0.5, J8s:0.5, J7s:0.5, T8s:0.5, T7s:0.5, K9o:0.5, 97s:0.5, A8o:0.5, 86s:0.5, A7o:0.5, A5o:0.5',
+          raise:   '22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 86s+, 76s, 65s, A5o+, K9o+, QTo+, JTo',
         },
       },
       gto: {
         size: 3,
         notes: [
-          "Open visé : 57,5 % (open 3x) | GTO Wizard : 43,7 % | Kill Tilt vs. reg : 41,8 % | regs NL10+ : 45,5 %",
-          "- BB vs SB (field) : fold 60 % contre 51 % en GTO, 3bet 10,5 % contre 21 % -> le vol passe souvent et on est peu puni : une main marginale gagne ~0,37 bb de plus qu'en GTO",
-          "- Borders du 29/11/2026 : ajouts J3s, J2s, T5s, T4s, T3s, 95s, 94s, 84s, 74s, 43s, K6o-K2o, Q8o-Q7o, J8o, 87o (tes offsuit faibles en SB : +1 à +3 bb contre le fold) ; Qxo et Jxo plus faibles laissés de côté pour une range plus naturelle",
-          "- Plus grosse déviation par rapport à GTO : à revoir si les BB se mettent à 3better davantage",
-          "Source : analyse des borders du 29/11/2026 (borders.py : GTO Wizard × Kill Tilt, réactions du field PT4 NL10+, tes résultats toutes limites 6-max, range rendue linéaire : kicker, écart et suited). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
+          "Open vs. reg : 45,7 % (open 3x) | GTO Wizard : 43,7 % | borders.py : 61,3 % | Kill Tilt vs. reg : 41,8 %",
+          "Couches de profil (vs. reg = aggro + reg, fish = les trois)",
+          "- vs. aggro (33,3 %) : 22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 86s+, 76s, 65s, A5o+, K9o+, QTo+, JTo",
+          "- vs. reg (+12,4 % → 45,7 %) : Q4s-Q2s, J6s-J4s, T6s, 96s, 85s, 75s-74s, 64s, 53s+, A4o-A2o, K8o, Q9o, J9o, T8o+, 98o",
+          "- vs. fish (+15,4 % → 61,1 %) : J3s-J2s, T5s-T2s, 95s-93s, 84s, 63s, 43s, K7o-K5o, Q8o-Q7o, J8o-J7o, T7o, 97o, 86o+, 76o, 65o",
+          "Pourquoi",
+          "- BB face au vol : fold 59 % / 3bet 10 % / call 30 %, contre 51 / 21 / 28 en GTO -> le vol passe souvent et on est peu puni : une main marginale gagne ~0,36 bb de plus qu'en GTO",
+          "- vs. reg un peu au-dessus de GTO : T8o, 98o, 53s, 74s, A2o (GTOW 12-60 %) ajoutés ; les offsuit faibles (K7o-K5o, Q8o-Q7o, J8o-J7o, T7o, 97o, 87o-86o, 76o, 65o) et les suited T5s-T2s, J3s-J2s, 95s-93s, 84s, 63s, 43s seulement vs. fish / nit (chart du 29/11 : 57,5 %)",
+          "- Plus grosse déviation exploitable de la grille : à élargir en vs. reg si tes résultats sur les offsuit faibles se confirment, à resserrer si les BB se mettent à 3better",
+          "Source : couches faites le 18/12/2026 selon l'EV GTO Wizard de chaque main (labels de GTOW.rm) ; réactions du field : borders.py du 18/12/2026 (PT4 NL10+). Field = tous les vilains, regs = VPIP ≤ 32 et PFR ≥ 0,65 × VPIP.",
         ],
         actions: {
-          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T3s+, 94s+, 84s+, 74s+, 64s+, 53s+, 43s, A2o+, K2o+, Q7o+, J8o+, T8o+, 98o, 87o',
+          raise:   '22+, A2s+, K2s+, Q2s+, J4s+, T6s+, 96s+, 85s+, 74s+, 64s+, 53s+, A2o+, K8o+, Q9o+, J9o+, T8o+, 98o',
         },
       },
       fish: {
         size: 3,
         actions: {
-          raise: '22+, ' +
-                 'A2s+, K2s+, Q2s+, J3s+, T5s+, 95s+, 85s+, 74s+, 64s+, 53s+, ' +
-                 'A2o+, K7o+, Q8o+, J8o+, T8o+, 98o, 87o, ' +
-                 'J2s:0.5, T4s:0.5, T3s:0.5, T2s:0.5, 94s:0.5, 84s:0.5, Q7o:0.5, J7o:0.5, T7o:0.5, 97o:0.5, K6o:0.5, Q6o:0.5, 86o:0.5, 76o:0.5, K5o:0.5, 75o:0.5, 65o:0.5, K4o:0.5, 54o:0.5, 43s:0.5, K3o:0.5, K2o:0.5',
+          raise:   '22+, A2s+, K2s+, Q2s+, J2s+, T2s+, 93s+, 84s+, 74s+, 63s+, 53s+, 43s, A2o+, K5o+, Q7o+, J7o+, T7o+, 97o+, 86o+, 76o, 65o',
         },
       },
     },
