@@ -574,7 +574,10 @@
 
   function renderDrillScore() {
     // Numéro de la main en cours sur la série (ex. « 37/100 »), en haut à droite du panneau.
-    $('#drill-score').textContent = Math.min(drillStats.total + (drillAnswered ? 0 : 1), DRILL_LENGTH) + '/' + DRILL_LENGTH;
+    // Sur petit écran, il est sur la ligne du profil, au-dessus des réponses (#drill-score-sm).
+    const n = Math.min(drillStats.total + (drillAnswered ? 0 : 1), DRILL_LENGTH) + '/' + DRILL_LENGTH;
+    $('#drill-score').textContent = n;
+    $('#drill-score-sm').textContent = n;
   }
 
   // Verdict d'une réponse selon la fréquence de la main pour cette réponse : 100 % = juste (vert),

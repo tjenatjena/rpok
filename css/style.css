@@ -839,8 +839,9 @@ body.drilling .seat.in-hand .hole { opacity: 1; }
 .drill-feedback { min-height: 20px; font-weight: 700; font-size: 14px; text-align: center; }
 /* Temps de réponse, EV GTO de la main et coût d'un fold à tort, sous le verdict. */
 .drill-meta { min-height: 16px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
-/* Profil de la table au-dessus des réponses : seulement sur petit écran (le menu des profils y est masqué). */
-.drill-profile { display: none; }
+/* Profil de la table et numéro de la main au-dessus des réponses : seulement sur petit écran
+   (le menu des profils y est masqué). */
+.drill-topline { display: none; }
 .drill-feedback.correct { color: #3fa96b; }
 .drill-feedback.wrong { color: #e0523f; }
 .drill-actions { display: flex; gap: 12px; width: 100%; }
@@ -1097,8 +1098,15 @@ body.drilling.drill-answered .drill-range { display: block; }
   .profile-list li { flex: none; }
   .profile-list button { width: auto; height: auto; padding: 4px 8px; }
   body.drilling .profiles { display: none; }
+  /* Pastille du profil centrée, numéro de la main (« 37/100 ») à droite sur la même ligne. */
+  body.drilling .panel-head { display: none; }
+  body.drilling .drill-topline {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    width: 100%; order: 0; margin-bottom: 2px;
+  }
+  body.drilling .drill-topline .drill-score { grid-column: 3; justify-self: end; margin: 0; font-size: 13px; }
   body.drilling .drill-profile {
-    display: block; align-self: center; order: 0; margin-bottom: 2px; padding: 2px 12px;
+    grid-column: 2; padding: 2px 12px;
     font-size: 13px; font-weight: 700; letter-spacing: .3px; line-height: 18px;
     color: var(--pc); border: 1px solid var(--pc); border-radius: 999px;
     background: color-mix(in srgb, var(--pc) 14%, transparent);
