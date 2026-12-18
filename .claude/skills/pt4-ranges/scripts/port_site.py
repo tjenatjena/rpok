@@ -55,6 +55,8 @@ def tab(*path):
     node = C['root']
     for n in path[:-1]:
         node = C[next(k for k in node['children'] if C[k]['name'] == n)]
+    if not node.get('tabList'):   # onglets d'open rangés dans Opening/GTO (à côté de Exploit, Stack)
+        node = C[next(k for k in node.get('children', []) if C[k]['name'] == 'GTO')]
     t = next(node['tabs'][t] for t in node['tabList'] if node['tabs'][t]['name'] == path[-1])
     NOTES[path] = notes_of(t.get('description'))
     d = {}

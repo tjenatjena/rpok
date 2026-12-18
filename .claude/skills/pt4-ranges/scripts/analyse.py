@@ -107,6 +107,9 @@ def tab_of(rm, path):
         k = next((k for k in node.get('children', []) if C[k].get('name') == name), None)
         if k is None: return None
         node = C[k]
+    if not node.get('tabList'):   # NL50.rm : onglets d'open rangés dans Opening/GTO (à côté de Exploit, Stack)
+        k = next((k for k in node.get('children', []) if C[k].get('name') == 'GTO'), None)
+        if k is not None: node = C[k]
     t = next((node['tabs'][t] for t in node.get('tabList', []) if node['tabs'][t]['name'] == path[-1]), None)
     if t is None: return None
     d = {}
