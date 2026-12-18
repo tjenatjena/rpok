@@ -494,6 +494,10 @@
     $('#drill-feedback').textContent = '';
     $('#drill-feedback').className = 'drill-feedback';
     $('#drill-meta').textContent = '';
+    // Profil de la table en clair au-dessus des réponses (affiché sur petit écran, où le menu des profils est masqué).
+    const prof = profileOf(drillQuestion.profile);
+    $('#drill-profile').textContent = prof.label;
+    $('#drill-profile').style.setProperty('--pc', prof.color);
     clearDrillFx();
     $('#drill-actions').innerHTML = drillQuestion.answers.map((a) =>
       '<button class="drill-btn" type="button" data-answer="' + a + '" data-key="' + answerKey(a, drillQuestion) + '" style="--c:' + answerColor(a) + '">' +
