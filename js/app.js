@@ -550,7 +550,9 @@
         else opener = pos;
         level = amt;
       }
-      const folded = !act && !isHero && (i < heroIdx || i < lastActIdx);
+      // Foldé : sans action et avant le héros ou avant le dernier vilain qui a agi ; si un vilain
+      // après le héros a relancé (défense vs 3bet), le tour est revenu au héros : tous les autres ont foldé.
+      const folded = !act && !isHero && (i < heroIdx || i < lastActIdx || lastActIdx > heroIdx);
 
       let bet = act ? amt : 0;
       let chipAct = act;
